@@ -22,8 +22,8 @@
     <!-- Testing Framework -->
     <PackageVersion Include="Hyperbee.Collections" Version="2.8.3" />
     <PackageVersion Include="Hyperbee.Resources" Version="2.2.3" />
-    <PackageVersion Include="Hyperbee.XS" Version="1.7.3" />
-    <PackageVersion Include="Hyperbee.XS.Extensions" Version="1.7.3" />
+    <PackageVersion Include="Hyperbee.XS" Version="1.8.0" />
+    <PackageVersion Include="Hyperbee.XS.Extensions" Version="1.8.0" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="MSTest.TestFramework" Version="4.5.3" />
