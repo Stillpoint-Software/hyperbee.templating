@@ -49,6 +49,41 @@ jobs:
       branch: ${{ needs.discover.outputs.branch_name }}
       solution_name: ${{ vars.SOLUTION_NAME }}
       # Keep in step with <TargetFrameworks> in Directory.Build.props.
-      # netstandard2.1 is built but not tested: it has no test host.
+      # netstandard2.1 has no test host; the test-net8 job below tests it.
       frameworks: '["net11.0", "net10.0"]'
     secrets: inherit
+
+  # The shared workflow tests one framework per job with -f, and the test
+  # project only targets net8.0 when TestOnNet8 is set, so this pass runs here.
+  # It is the only run of the netstandard2.1 builds on a downlevel runtime.
+  test-net8:
+    needs: discover
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.discover.outputs.branch_name }}
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          # 11.0.x builds the libraries; 8.0.x runs the tests.
+          dotnet-version: |
+            11.0.x
+            8.0.x
+
+      - name: Test on .NET 8 (netstandard2.1 builds)
+        run: |
+          dotnet test test/Hyperbee.Templating.Tests/Hyperbee.Templating.Tests.csproj \
+            -c Release \
+            -p:TestOnNet8=true \
+            --logger "trx;LogFileName=Hyperbee.Templating.Tests-net8.0.trx" \
+            --results-directory ./TestResults
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: net8-test-results
+          path: ./TestResults/
+          if-no-files-found: warn
