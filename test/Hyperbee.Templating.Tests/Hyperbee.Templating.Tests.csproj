@@ -54,4 +54,27 @@
     <ProjectReference Update="..\..\src\Hyperbee.Templating.Provider.XS\Hyperbee.Templating.Provider.XS.csproj"
                       SetTargetFramework="TargetFramework=netstandard2.1" />
   </ItemGroup>
+
+  <!--
+    Opt-in: run the suite on the .NET 8 runtime, the way a net8.0 or net9.0
+    application uses these packages. The libraries resolve their netstandard2.1
+    builds, so the #if NETSTANDARD branches run on a real downlevel runtime.
+    UseNetstandardAsset above loads the same builds on net10.0; this run also
+    catches what only the older runtime and BCL would break.
+    Needs the .NET 8 runtime.
+
+      dotnet test test/Hyperbee.Templating.Tests -p:TestOnNet8=true
+  -->
+  <PropertyGroup Condition="'$(TestOnNet8)' == 'true'">
+    <TargetFrameworks>net8.0</TargetFrameworks>
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TestOnNet8)' == 'true'">
+    <!--
+      Hosting 11.x pulls System.Text.Json 11, which the .NET 8 test host cannot
+      load: it crashes with a MissingMethodException before any test runs.
+    -->
+    <PackageReference Update="Microsoft.Extensions.Hosting" VersionOverride="10.0.16" />
+  </ItemGroup>
 </Project>
