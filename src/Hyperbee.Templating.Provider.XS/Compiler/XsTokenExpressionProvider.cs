@@ -49,39 +49,68 @@ public sealed class XsTokenExpressionProvider : ITokenExpressionProvider
         var argument = codeExpression[..start].Trim().ToString();
         var body = codeExpression[(start + 2)..].Trim().ToString();
 
+        var codeParameter = Parameter( typeof( IReadOnlyMemberDictionary ), argument );
+
+        var expression = ParseBody( body, codeParameter );
+        var expressionBody = expression as BlockExpression;
+
+        var lambdaParameter = Parameter( typeof( IReadOnlyMemberDictionary ) );
+
+        // create a new block expression assigning the parameter to the argument
+        var expressions = new List<Expression> { Assign( codeParameter, lambdaParameter ) };
+        if ( expressionBody == null )
+            expressions.Add( expression );
+        else
+            expressions.AddRange( expressionBody.Expressions );
+
+        var lambda = Lambda<TokenExpression>(
+            Convert(
+                Block(
+                    expressionBody?.Variables,
+                    expressions
+                ),
+                typeof( object )
+            ),
+            lambdaParameter );
+
+        return _compile( lambda );
+    }
+
+    // XS ends a statement with ';'. A template expression such as {{ x => x.name }} may leave it out,
+    // so a body that does not parse is tried again with one added. The new line keeps the ';' out of
+    // a trailing comment. When neither parses, the error is the one for the body as it was written.
+
+    private Expression ParseBody( string body, ParameterExpression codeParameter )
+    {
+        try
+        {
+            return Parse( body, codeParameter );
+        }
+        catch ( SyntaxException )
+        {
+            try
+            {
+                return Parse( body + "\n;", codeParameter );
+            }
+            catch ( SyntaxException )
+            {
+                // report the first error
+            }
+
+            throw;
+        }
+    }
+
+    private Expression Parse( string body, ParameterExpression codeParameter )
+    {
         var scope = new ParseScope();
+        scope.EnterScope( FrameType.Method );
 
         try
         {
-            scope.EnterScope( FrameType.Method );
+            scope.Variables.Add( codeParameter.Name, codeParameter );
 
-            var codeParameter = Parameter( typeof( IReadOnlyMemberDictionary ), argument );
-
-            scope.Variables.Add( argument, codeParameter );
-
-            var expression = _xsParser.Parse( body, scope: scope );
-            var expressionBody = expression as BlockExpression;
-
-            var lambdaParameter = Parameter( typeof( IReadOnlyMemberDictionary ) );
-
-            // create a new block expression assigning the parameter to the argument
-            var expressions = new List<Expression> { Assign( codeParameter, lambdaParameter ) };
-            if ( expressionBody == null )
-                expressions.Add( expression );
-            else
-                expressions.AddRange( expressionBody.Expressions );
-
-            var lambda = Lambda<TokenExpression>(
-                Convert(
-                    Block(
-                        expressionBody?.Variables,
-                        expressions
-                    ),
-                    typeof( object )
-                ),
-                lambdaParameter );
-
-            return _compile( lambda );
+            return _xsParser.Parse( body, scope: scope );
         }
         finally
         {
