@@ -1,15 +1,19 @@
 ---
 layout: default
 title: Examples
+description: "Working C# examples of Hyperbee.Templating: variables, expressions, nested tokens, if, while, each, inline definitions, and methods."
 parent: Syntax
 nav_order: 5
 ---
-{% raw %}
+
 # Examples
 
 ## Variable Substitution
 
 ```csharp
+using Hyperbee.Templating.Configure;
+using Hyperbee.Templating.Text;
+
 var template = "hello {{name}}.";
 
 var result = Template.Render(template, new()
@@ -107,7 +111,7 @@ var result = Template.Render(template, new()
     }
 });
 
-Console.WriteLine(result); // Output: 012. 
+Console.WriteLine(result); // Output: 012
 ```
 
 ### Each Statement
@@ -123,11 +127,10 @@ var result = Template.Render(template, new()
     }
 });
 
-Console.WriteLine(result); // hello World John,World James,World Sarah,. 
+Console.WriteLine(result); // Output: World John,World James,World Sarah,
 ```
 
 ```csharp
-
 var template = "{{each n:x => x.Where( t => Regex.IsMatch( t.Key, \"people*\" ) ).Select( t => t.Value )}}hello {{n}}. {{/each}}";
 
 var result = Template.Render(template, new()
@@ -140,13 +143,13 @@ var result = Template.Render(template, new()
     }
 });
 
-Console.WriteLine(result); // hello John. hello Jane. hello Doe. 
+Console.WriteLine(result); // Output: hello John. hello Jane. hello Doe. 
 ```
 
 ## Inline Definitions
 
 ```csharp
-var template = """{{identity:"me"}} hello {{identity}}.""";
+var template = """{{identity:"me"}}hello {{identity}}.""";
 
 var result = Template.Render(template, default);
 
@@ -154,7 +157,7 @@ Console.WriteLine(result); // Output: hello me.
 ```
 
 ```csharp
-var template = """{{identity:{{x => "me"}} }} hello {{identity}}.""";
+var template = """{{identity:{{x => "me"}} }}hello {{identity}}.""";
 
 var result = Template.Render(template, default);
 
@@ -182,12 +185,9 @@ Console.WriteLine(result); // Output: hello ME.
 ### User-Defined Method
 
 ```csharp
-
 var options = new TemplateOptions()
-    .AddMethod("MyUpper").Expression<string,string>( input => input.ToUpper());
+    .AddMethod("MyUpper").Expression<string,string>( input => input.ToUpper())
     .AddVariable("name", "me");
-
-var parser = new TemplateParser( options );
 
 var template = "hello {{x => x.MyUpper( x.name )}}.";
 
@@ -195,4 +195,3 @@ var result = Template.Render(template, options);
 
 Console.WriteLine(result); // Output: hello ME.
 ```
-{% endraw %}
