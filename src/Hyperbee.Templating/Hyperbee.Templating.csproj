@@ -3,16 +3,13 @@
 	  <IsPackable>true</IsPackable>
 	  <Authors>Stillpoint Software, Inc.</Authors>
 	  <PackageReadmeFile>README.md</PackageReadmeFile>
-	  <PackageTags>templating;template;template-engine</PackageTags>
+	  <PackageTags>templating;template;template-engine;text-templates;string-template;expressions;roslyn;code-generation;dotnet</PackageTags>
 	  <PackageIcon>icon.png</PackageIcon>
 	  <PackageProjectUrl>https://stillpoint-software.github.io/hyperbee.templating/</PackageProjectUrl>
-	  <PackageLicenseFile>LICENSE</PackageLicenseFile>
+	  <PackageLicenseExpression>MIT</PackageLicenseExpression>
 	  <Copyright>Stillpoint Software, Inc.</Copyright>
 	  <Title>Hyperbee Templating</Title>
-	  <Description>
-        A lightweight templating and variable substitution syntax engine. The library supports value replacements,
-        code expressions, token nesting, in-line definitions, conditional flow, and looping.
-    </Description>
+	  <Description>Render text templates in .NET with variables, C# expressions, conditions, loops, inline definitions, and your own methods.</Description>
 	  <RepositoryUrl>https://github.com/Stillpoint-Software/Hyperbee.Templating</RepositoryUrl>
 	  <RepositoryType>git</RepositoryType>
 	  <PackageReleaseNotes>https://github.com/Stillpoint-Software/hyperbee.templating/releases/latest</PackageReleaseNotes>
