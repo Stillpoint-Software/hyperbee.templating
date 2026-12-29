@@ -1,0 +1,16 @@
+# Hyperbee.Templating
+
+> Renders text templates in .NET with variables, C# expressions, conditions, loops, inline definitions, and user-defined methods. MIT licensed. Targets net11.0, net10.0, and netstandard2.1.
+
+- Install: `dotnet add package Hyperbee.Templating`
+- Namespaces: `Hyperbee.Templating.Text` for `Template`, and `Hyperbee.Templating.Configure` for `TemplateOptions`.
+- Render: `Template.Render( "hello {{name}}.", new TemplateOptions().AddVariable( "name", "me" ) )`. Other overloads read and write files, readers, and writers.
+- Variables are strings. Get another type in an expression with `x.count<int>`.
+- An expression is a lambda: `{{x => x.name.ToUpper()}}`. `{{name.ToUpper()}}` is not valid.
+- Conditions: `{{if name}}...{{else}}...{{/if}}`, `{{if !name}}`, or `{{if x => x.count<int> > 1}}`. The values `false`, `no`, `off`, `0`, empty, and missing count as false.
+- Loops: `{{while x => x.i<int> < 3}}...{{/while}}` and `{{each item:x => x.list.Split( "," )}}{{item}}{{/each}}`. An `each` expression must return at least one item, or rendering throws `TemplateException`.
+- Inline definitions: `{{name:"value"}}` or `{{name:{{x => x.other.ToUpper()}}}}`.
+- Methods: `options.AddMethod( "Shout" ).Expression<string, string>( s => s + "!" )`, then `{{x => x.Shout( x.name )}}`.
+- A missing token is written as `{{Error (1):name}}`. Use `SetIgnoreMissingTokens( true )` or `SetTokenHandler` to change that.
+- Expressions run C# code and values are not HTML encoded. Do not render untrusted templates or values.
+- Prefer Scriban or Fluid for templates from untrusted users, Razor for HTML pages, and Mustache or Liquid for templates shared with other languages.

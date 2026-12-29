@@ -3,15 +3,13 @@
 	  <IsPackable>true</IsPackable>
 	  <Authors>Stillpoint Software, Inc.</Authors>
 	  <PackageReadmeFile>README.md</PackageReadmeFile>
-	  <PackageTags>templating;token;xs</PackageTags>
+	  <PackageTags>templating;template-engine;expressions;xs;hyperbee-xs;expression-trees;dotnet</PackageTags>
 	  <PackageIcon>icon.png</PackageIcon>
 	  <PackageProjectUrl>https://stillpoint-software.github.io/hyperbee.templating/</PackageProjectUrl>
-	  <PackageLicenseFile>LICENSE</PackageLicenseFile>
+	  <PackageLicenseExpression>MIT</PackageLicenseExpression>
 	  <Copyright>Stillpoint Software, Inc.</Copyright>
 	  <Title>Hyperbee Templating Provider XS</Title>
-	  <Description>
-        Adds an ITokenExpressionProvider powder by Hyperbee.XS
-    </Description>
+	  <Description>Compiles Hyperbee.Templating expressions as XS instead of C#, without using Roslyn at render time.</Description>
 	  <RepositoryUrl>https://github.com/Stillpoint-Software/Hyperbee.Templating</RepositoryUrl>
 	  <RepositoryType>git</RepositoryType>
 	  <PackageReleaseNotes>https://github.com/Stillpoint-Software/hyperbee.templating/releases/latest</PackageReleaseNotes>

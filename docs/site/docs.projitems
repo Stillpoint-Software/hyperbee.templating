@@ -16,9 +16,6 @@
     <None Include="$(MSBuildThisFileDirectory)syntax\overview.md" />
     <None Include="$(MSBuildThisFileDirectory)syntax\syntax.md" />
     <None Include="$(MSBuildThisFileDirectory)index.md" />
-    <None Include="$(MSBuildThisFileDirectory)_config.yml" />
-  </ItemGroup>
-  <ItemGroup>
-    <Content Include="$(MSBuildThisFileDirectory)_includes\nav_footer_custom.html" />
+    <None Include="$(MSBuildThisFileDirectory)llms-intro.txt" />
   </ItemGroup>
 </Project>
