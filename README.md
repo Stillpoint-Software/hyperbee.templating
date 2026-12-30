@@ -1,6 +1,6 @@
 # Hyperbee.Templating
 
-`Hyperbee.Templating` renders text templates in .NET. Templates can use variables, C# expressions, conditions, loops, and your own methods.
+`Hyperbee.Templating` renders text templates in .NET. Templates can use variables, C# expressions, conditions, loops, and your own methods. Variables can refer to each other and come in layers, so one set of templates can produce the right configuration files, scripts, SQL or messages for every environment and machine.
 
 ```
 dotnet add package Hyperbee.Templating
@@ -27,31 +27,24 @@ Console.WriteLine( result ); // Hello Ada. Welcome back! You have 3 messages.
 
 Targets `net11.0`, `net10.0`, and `netstandard2.1`. MIT licensed. [Read the documentation](https://stillpoint-software.github.io/hyperbee.templating/).
 
-## When to use it
+## What it does well
 
-**Use Hyperbee.Templating when:**
+- **[Layered variables](https://stillpoint-software.github.io/hyperbee.templating/concepts/scopes.html).** Stack defaults, environment, role and machine, and write down only the differences.
+- **[Real C# in expressions](https://stillpoint-software.github.io/hyperbee.templating/concepts/expressions.html).** Use LINQ, `switch` and typed values. There is no second language to learn.
+- **[Your own methods](https://stillpoint-software.github.io/hyperbee.templating/syntax/methods.html).** Any .NET code is available to a template.
+- **[A say in every value](https://stillpoint-software.github.io/hyperbee.templating/syntax/token-handler.html).** Fetch secrets, stop on missing values, or mask output.
+- **Files and streams.** Templates of any size are rendered as they are read.
 
-- You fill in text such as messages, SQL scripts, or configuration files, and simple replacement is not enough.
-- You want to write expressions in C# instead of learning a template language.
-- You need to read a template from a file or stream, and write the result to one.
+Templates can run C#, so render only the ones you trust. Values are written without encoding; [add a method](https://stillpoint-software.github.io/hyperbee.templating/concepts/trust.html) to escape them for HTML, JSON or another format.
 
-**Use something else when:**
+## Guides
 
-- **People you don't trust can edit the templates.** Expressions run C# code. Use [Scriban](https://github.com/scriban/scriban) or [Fluid](https://github.com/sebastienros/fluid), which only expose what you allow.
-- **You generate HTML pages.** Use [Razor](https://learn.microsoft.com/aspnet/core/mvc/views/razor), which encodes values. This library does not.
-- **You share templates with other languages.** Use Mustache or Liquid, with [Handlebars.Net](https://github.com/Handlebars-Net/Handlebars.Net) or Fluid.
-- **You only insert a few values.** String interpolation is simpler.
-
-## Features
-
-* Variable substitution syntax engine
-* Value replacements
-* Expression replacements
-* Token nesting
-* Conditional tokens
-* Conditional flow
-* Iterators
-* User-defined methods
+- [Configuration for each environment](https://stillpoint-software.github.io/hyperbee.templating/guides/environments.html)
+- [Deploy to many machines](https://stillpoint-software.github.io/hyperbee.templating/guides/many-machines.html)
+- [Secrets](https://stillpoint-software.github.io/hyperbee.templating/guides/secrets.html)
+- [Missing values](https://stillpoint-software.github.io/hyperbee.templating/guides/missing-values.html)
+- [SQL from embedded resources](https://stillpoint-software.github.io/hyperbee.templating/guides/sql.html)
+- [Generate scripts and code](https://stillpoint-software.github.io/hyperbee.templating/guides/generate-files.html)
 
 ## Packages
 
@@ -114,6 +107,31 @@ var result = Template.Render(template, new()
 });
 
 Console.WriteLine(result); // Output: hello Hari Seldon.
+```
+
+### Layered Variables
+
+A value is resolved when it is used, so an override in a higher layer reaches the values below it. `LinkedDictionary` is in the `Hyperbee.Collections` package.
+
+```csharp
+using Hyperbee.Collections;
+
+var variables = new LinkedDictionary<string, string>();
+
+variables.Push("defaults", new Dictionary<string, string>
+{
+    ["host"] = "localhost",
+    ["connection"] = "Server={{host}};Database=orders"
+});
+
+variables.Push("production", new Dictionary<string, string>
+{
+    ["host"] = "db.prod.internal"
+});
+
+var result = Template.Render("{{connection}}", new TemplateOptions(variables));
+
+Console.WriteLine(result); // Output: Server=db.prod.internal;Database=orders
 ```
 
 ### Conditional Tokens

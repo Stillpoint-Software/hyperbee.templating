@@ -1,19 +1,19 @@
 ---
 layout: default
 title: Text templates for .NET
-description: "Render text templates in .NET with variables, C# expressions, conditions, loops, and your own methods. Install, first example, and syntax."
+description: "Text templates for .NET with layered variables, C# expressions, conditions and loops. Generate config files, scripts, SQL and code for any target."
 nav_order: 1
 tableOfContents: false
 hero:
   title: Text templates with C# expressions
-  tagline: Fill in variables, run conditions and loops, and call your own methods from a plain text template.
+  tagline: Layer your variables, override them for each environment or machine, and render config files, scripts, SQL and messages from one set of templates.
   image:
     alt: Hyperbee logo
     light: ../starlight/src/assets/hyperbee-light.svg
     dark: ../starlight/src/assets/hyperbee-dark.svg
   actions:
-    - text: Learn the syntax
-      link: syntax/overview.html
+    - text: Get started
+      link: getting-started.html
       icon: right-arrow
     - text: View on GitHub
       link: https://github.com/Stillpoint-Software/hyperbee.templating
@@ -21,78 +21,64 @@ hero:
       variant: minimal
 ---
 
-## Getting Started
+## One template, every environment
+
+Define a value once and override only what differs. Everything built from it follows.
+
+```csharp
+using Hyperbee.Collections;
+using Hyperbee.Templating.Configure;
+using Hyperbee.Templating.Text;
+
+var variables = new LinkedDictionary<string, string>( StringComparer.OrdinalIgnoreCase );
+
+variables.Push( "defaults", new Dictionary<string, string>
+{
+    ["env"] = "dev",
+    ["host"] = "localhost",
+    ["connection"] = "Server={{host}};Database=orders_{{env}}"
+} );
+
+variables.Push( "production", new Dictionary<string, string>
+{
+    ["env"] = "prod",
+    ["host"] = "db.prod.internal"
+} );
+
+var template = "{{connection}}{{if x => x.env == \"prod\"}};Encrypt=true{{/if}}";
+
+Console.WriteLine( Template.Render( template, new TemplateOptions( variables ) ) );
+```
+
+```text
+Server=db.prod.internal;Database=orders_prod;Encrypt=true
+```
+
+The layers come from `LinkedDictionary` in [Hyperbee.Collections](https://stillpoint-software.github.io/hyperbee.collections/). For a template without them, all you need is:
 
 ```bash
 dotnet add package Hyperbee.Templating
 ```
 
-```csharp
-using Hyperbee.Templating.Configure;
-using Hyperbee.Templating.Text;
+## What it does well
 
-var template = "Hello {{name}}. {{if vip}}Welcome back! {{/if}}You have {{x => x.count<int> + 1}} messages.";
+- **[Layered variables](concepts/scopes.html).** Stack defaults, environment, role and machine. Values can refer to each other, and are resolved when they are used, so an override at the top reaches everything below it.
+- **[Real C# in expressions](concepts/expressions.html).** Use LINQ, `switch`, string interpolation and typed values. There is no second language to learn.
+- **[Your own methods](syntax/methods.html).** Register a delegate, and any .NET code is available to a template.
+- **[A say in every value](syntax/token-handler.html).** One function sees each token before it is written. Use it to fetch secrets, stop on missing values, or mask output.
+- **[Conditions, loops and inline values](syntax/overview.html).** Nest them as deep as you need.
+- **[Delimiters that fit the file](syntax/tokens.html#token-delimiters).** Choose `{{ }}`, `${ }`, `#{ }` or `{ }`.
+- **Files and streams.** Templates of any size are rendered as they are read.
 
-var result = Template.Render( template, new TemplateOptions
-{
-    Variables =
-    {
-        ["name"] = "Ada",
-        ["vip"] = "yes",
-        ["count"] = "2"
-    }
-} );
+## What people build with it
 
-Console.WriteLine( result ); // Hello Ada. Welcome back! You have 3 messages.
-```
+- [Configuration files for each environment](guides/environments.html)
+- [Settings for every machine in a deployment](guides/many-machines.html)
+- [SQL statements with optional parts](guides/sql.html)
+- [Scripts, project files and source code](guides/generate-files.html)
+- Emails, notifications and other messages
 
-## Features
-
-* Variable substitution syntax engine
-* Value replacements
-* Expression replacements
-* Token nesting
-* Conditional tokens
-* Conditional flow
-* Iterators
-* User-defined methods
-
-## Usage
-
-### Basic Example: Variable Substitution
-
-```csharp
-var template = "hello {{fullname}}.";
-
-var result = Template.Render(template, new()
-{
-    Variables =
-    {
-        ["fullname"] = "{{first}} {{last}}",
-        ["first"] = "Hari",
-        ["last"] = "Seldon"
-    }
-});
-
-Console.WriteLine(result); // Output: hello Hari Seldon.
-```
-
-For more examples and detailed instructions, refer to the [examples](syntax/examples.html) section.
-
-## When to use it
-
-**Use Hyperbee.Templating when:**
-
-- You fill in text such as messages, SQL scripts, or configuration files, and simple replacement is not enough.
-- You want to write expressions in C# instead of learning a template language.
-- You need to read a template from a file or stream, and write the result to one.
-
-**Use something else when:**
-
-- **People you don't trust can edit the templates.** Expressions run C# code. Use [Scriban](https://github.com/scriban/scriban) or [Fluid](https://github.com/sebastienros/fluid), which only expose what you allow.
-- **You generate HTML pages.** Use [Razor](https://learn.microsoft.com/aspnet/core/mvc/views/razor), which encodes values. This library does not.
-- **You share templates with other languages.** Use Mustache or Liquid, with [Handlebars.Net](https://github.com/Handlebars-Net/Handlebars.Net) or Fluid.
-- **You only insert a few values.** String interpolation is simpler.
+Templates can run C#, so treat them like source code: render only the ones you trust. [Trust and security](concepts/trust.html) explains how.
 
 ## Credits
 
