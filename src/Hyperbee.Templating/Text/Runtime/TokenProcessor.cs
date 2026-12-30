@@ -10,6 +10,7 @@ internal class TokenProcessor
 {
     private readonly Action<TemplateParser, TemplateEventArgs> _tokenHandler;
     private readonly ITokenExpressionProvider _tokenExpressionProvider;
+    private readonly ExpressionAllowlist _expressionAllowlist;
     private readonly bool _ignoreMissingTokens;
     private readonly bool _substituteEnvironmentVariables;
     private readonly string _tokenLeft;
@@ -25,6 +26,7 @@ internal class TokenProcessor
             throw new ArgumentNullException( nameof( options ), $"{nameof( options.TokenExpressionProvider )} cannot be null." );
 
         _tokenExpressionProvider = options.TokenExpressionProvider;
+        _expressionAllowlist = options.ExpressionAllowlist;
         _tokenHandler = options.TokenHandler;
         _ignoreMissingTokens = options.IgnoreMissingTokens;
         _substituteEnvironmentVariables = options.SubstituteEnvironmentVariables;
@@ -214,7 +216,10 @@ internal class TokenProcessor
     {
         try
         {
-            var tokenExpression = _tokenExpressionProvider.GetTokenExpression( token.TokenExpression, _members );
+            var tokenExpression = _expressionAllowlist == null
+                ? _tokenExpressionProvider.GetTokenExpression( token.TokenExpression, _members )
+                : _tokenExpressionProvider.GetTokenExpression( token.TokenExpression, _members, _expressionAllowlist );
+
             result = tokenExpression( _members );
             error = null;
             return true;

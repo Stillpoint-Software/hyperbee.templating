@@ -26,6 +26,7 @@ public class TemplateOptions
     public int MaxTokenDepth { get; set; } = 20;
 
     public ITokenExpressionProvider TokenExpressionProvider { get; set; } = new RoslynTokenExpressionProvider();
+    public ExpressionAllowlist ExpressionAllowlist { get; set; }
     public Action<TemplateParser, TemplateEventArgs> TokenHandler { get; set; } = null;
 
     public TemplateOptions()
@@ -92,6 +93,19 @@ public class TemplateOptions
     }
 
     public MethodBuilder AddMethod( string name ) => new( name, this );
+
+    /// <summary>Limits template expressions to the built-in types and the given ones.</summary>
+    /// <remarks>
+    /// Only the C# keyword types, the template's variables, and the registered methods are built in.
+    /// An expression that uses anything else fails before it runs.
+    /// </remarks>
+    /// <param name="allowedTypes">The other types that expressions may use, such as <c>typeof( Math )</c>.</param>
+    /// <returns>These options.</returns>
+    public TemplateOptions RestrictExpressions( params Type[] allowedTypes )
+    {
+        ExpressionAllowlist = new ExpressionAllowlist( allowedTypes );
+        return this;
+    }
 
     public TemplateOptions SetIgnoreMissingTokens( bool ignoreMissingTokens )
     {
