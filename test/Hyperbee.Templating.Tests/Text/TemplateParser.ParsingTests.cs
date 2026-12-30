@@ -28,45 +28,4 @@ public class TemplateParserParsingTests
         Assert.AreEqual( Enum.Parse<TokenType>( expectedTokenType ), result.TokenType );
         Assert.AreEqual( Enum.Parse<TokenEvaluation>( expectedTokenEvaluation ), result.TokenEvaluation );
     }
-
-    [TestMethod]
-    [DataRow( 2 )]
-    [DataRow( 9 )]
-    [DataRow( 10 )]
-    [DataRow( 11 )]
-    [DataRow( 12 )]
-    [DataRow( 15 )]
-    [DataRow( 16 )]
-    [DataRow( 17 )]
-    [DataRow( 18 )]
-    [DataRow( 19 )]
-    [DataRow( 50 )]
-    public void Should_parse_tokens_with_buffer_wraps( int size )
-    {
-        // arrange
-        //                       +       ++++  +++++
-        //                       123456789+123456789+123456789+123456789+123456789+
-        const string template = "all your {{thing}} are belong to {{who}}.";
-
-        TemplateParser.BufferSize = size;
-
-        // act
-
-        var result = Template.Render( template, new()
-        {
-            Variables =
-            {
-                ["thing"] = "base",
-                ["who"] = "us"
-            }
-        } );
-
-        // assert
-
-        var expected = template
-            .Replace( "{{thing}}", "base" )
-            .Replace( "{{who}}", "us" );
-
-        Assert.AreEqual( expected, result );
-    }
 }

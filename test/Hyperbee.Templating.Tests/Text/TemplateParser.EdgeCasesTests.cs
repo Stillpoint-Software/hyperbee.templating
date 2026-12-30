@@ -44,17 +44,23 @@ namespace Hyperbee.Templating.Tests.Text
         }
 
         [TestMethod]
-        public void Should_suppress_content_for_falsy_unmatched_if()
+        [DataRow( "{{if yes}}tail" )]
+        [DataRow( "{{if yes}}{{yes}}" )]
+        [DataRow( "{{if no}}tail" )]
+        [DataRow( "{{if no}}a{{else}}tail" )]
+        [DataRow( "{{each n:x => x.list.Split( ',' )}}{{n}} tail" )]
+        [DataRow( "{{while no}}tail" )]
+        [DataRow( "{{if yes}}{{if yes}}a{{/if}}tail" )]
+        public void Should_throw_when_block_is_not_closed( string template )
         {
-            // arrange - unmatched if with falsy condition suppresses content
-            const string template = "start{{if hide}}hello";
-            var options = new TemplateOptions().AddVariable( "hide", "false" );
+            // arrange
+            var options = new TemplateOptions()
+                .AddVariable( "yes", "yes" )
+                .AddVariable( "no", "no" )
+                .AddVariable( "list", "1,2" );
 
-            // act
-            var result = Template.Render( template, options );
-
-            // assert - falsy if suppresses trailing content
-            Assert.AreEqual( "start", result );
+            // act & assert
+            Assert.ThrowsExactly<TemplateException>( () => Template.Render( template, options ) );
         }
 
         [TestMethod]
