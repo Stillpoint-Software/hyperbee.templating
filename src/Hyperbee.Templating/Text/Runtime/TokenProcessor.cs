@@ -214,40 +214,48 @@ internal class TokenProcessor
 
     private bool TryInvokeTokenExpression( TokenDefinition token, out object result, out string error )
     {
+        var tokenExpression = _expressionAllowlist == null ? null : GetAllowedExpression( token );
+
         try
         {
-            var tokenExpression = _expressionAllowlist == null
-                ? _tokenExpressionProvider.GetTokenExpression( token.TokenExpression, _members )
-                : _tokenExpressionProvider.GetTokenExpression( token.TokenExpression, _members, _expressionAllowlist );
-
+            tokenExpression ??= _tokenExpressionProvider.GetTokenExpression( token.TokenExpression, _members );
             result = tokenExpression( _members );
             error = null;
             return true;
         }
         catch ( Exception ex )
         {
-            if ( ex is TokenExpressionProviderException providerException && providerException.Id == "CS1061" )
-            {
-                string methodName = null;
-
-                if ( providerException.Diagnostic.Length > 0 )
-                {
-                    var location = providerException.Diagnostic[0].Location;
-                    var sourceTree = location.SourceTree;
-                    var sourceSpan = location.SourceSpan;
-                    methodName = sourceTree?.ToString().Substring( sourceSpan.Start, sourceSpan.Length );
-                }
-
-                error = $"Method '{methodName ?? "<unknown>"}' not found.";
-            }
-            else
-            {
-                error = ex.Message;
-            }
-
             result = null;
+            error = GetErrorMessage( ex );
             return false;
         }
+    }
+
+    // With an allowlist, an expression that cannot be compiled and checked always stops the render, so
+    // that a template which breaks the rules is not missed. An unknown type is only a compiler error.
+
+    private TokenExpression GetAllowedExpression( TokenDefinition token )
+    {
+        try
+        {
+            return _tokenExpressionProvider.GetTokenExpression( token.TokenExpression, _members, _expressionAllowlist );
+        }
+        catch ( Exception ex )
+        {
+            throw new TemplateException( FormatError( token, GetErrorMessage( ex ) ), ex );
+        }
+    }
+
+    private static string GetErrorMessage( Exception ex )
+    {
+        if ( ex is not TokenExpressionProviderException { Id: "CS1061" } providerException )
+            return ex.Message;
+
+        var location = providerException.Diagnostic[0].Location;
+        var sourceSpan = location.SourceSpan;
+        var methodName = location.SourceTree?.ToString().Substring( sourceSpan.Start, sourceSpan.Length );
+
+        return $"Method '{methodName ?? "<unknown>"}' not found.";
     }
 
     private static bool Truthy( ReadOnlySpan<char> value )

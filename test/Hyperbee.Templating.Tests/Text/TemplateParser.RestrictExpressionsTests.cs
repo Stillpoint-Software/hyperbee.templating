@@ -33,24 +33,42 @@ public class TemplateParserRestrictExpressionsTests
     }
 
     [TestMethod]
-    [DataRow( false )]
-    [DataRow( true )]
-    public void Should_report_an_expression_that_is_not_allowed( bool useXs )
+    [DataRow( false, "{{x => Environment.MachineName}}", "System.Environment" )]
+    [DataRow( false, "{{if x => Environment.Is64BitProcess}}yes{{/if}}", "System.Environment" )]
+    [DataRow( false, "{{name:{{x => Environment.MachineName}}}}{{name}}", "System.Environment" )]
+    [DataRow( false, "{{x => new System.Net.Http.HttpClient()}}", "Http" )]
+    [DataRow( true, "{{x => Environment.MachineName}}", "System.Environment" )]
+    [DataRow( true, "{{if x => Environment.Is64BitProcess}}yes{{/if}}", "System.Environment" )]
+    public void Should_stop_when_an_expression_is_not_allowed( bool useXs, string template, string expected )
     {
         // arrange
-        var options = CreateOptions();
+        var handled = false;
+        var options = CreateOptions()
+            .SetIgnoreMissingTokens( true )
+            .SetTokenHandler( ( _, _ ) => handled = true );
 
         if ( useXs )
             options.SetTokenExpressionProvider( new XsTokenExpressionProvider() );
 
         // act
-        var value = Template.Render( "{{x => Environment.MachineName}}", options );
-        var condition = Assert.ThrowsExactly<TemplateException>( () => Template.Render( "{{if x => Environment.Is64BitProcess}}yes{{/if}}", options ) );
+        var ex = Assert.ThrowsExactly<TemplateException>( () => Template.Render( template, options ) );
 
         // assert
-        Assert.Contains( "System.Environment", value );
-        Assert.DoesNotContain( Environment.MachineName, value );
-        Assert.Contains( "System.Environment", condition.Message );
+        Assert.Contains( expected, ex.Message );
+        Assert.IsFalse( handled );
+    }
+
+    [TestMethod]
+    public void Should_still_report_an_allowed_expression_that_fails_when_it_runs()
+    {
+        // arrange
+        var options = CreateOptions();
+
+        // act
+        var result = Template.Render( "{{x => 1 / (x.count<int> - 3)}}", options );
+
+        // assert
+        Assert.Contains( "Error", result );
     }
 
     [TestMethod]
@@ -60,10 +78,10 @@ public class TemplateParserRestrictExpressionsTests
         var options = CreateOptions().SetTokenExpressionProvider( new CustomProvider() );
 
         // act
-        var result = Template.Render( "{{x => 1}}", options );
+        var ex = Assert.ThrowsExactly<TemplateException>( () => Template.Render( "{{x => 1}}", options ) );
 
         // assert
-        Assert.Contains( "does not support an expression allowlist", result );
+        Assert.Contains( "does not support an expression allowlist", ex.Message );
     }
 
     private sealed class CustomProvider : ITokenExpressionProvider
