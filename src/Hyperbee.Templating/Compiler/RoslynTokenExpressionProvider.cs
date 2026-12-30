@@ -55,7 +55,10 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
     public TokenExpression GetTokenExpression( string codeExpression, MemberDictionary members )
     {
         var context = __runtimeContext;
-        return context.TokenExpressions.GetOrAdd( codeExpression, _ => Compile( codeExpression, members, context ) );
+        return context.TokenExpressions.GetOrAdd(
+            codeExpression,
+            static ( code, args ) => Compile( code, args.members, args.context ),
+            (members, context) );
     }
 
     public static void Reset()
