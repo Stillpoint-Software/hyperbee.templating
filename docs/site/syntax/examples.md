@@ -2,8 +2,8 @@
 layout: default
 title: Examples
 description: "Working C# examples of Hyperbee.Templating: variables, expressions, nested tokens, if, while, each, inline definitions, and methods."
-parent: Syntax
-nav_order: 5
+parent: Reference
+nav_order: 7
 ---
 
 # Examples

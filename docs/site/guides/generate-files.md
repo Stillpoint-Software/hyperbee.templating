@@ -1,0 +1,91 @@
+---
+layout: default
+title: Generate scripts and code
+description: "Generate C# classes, shell scripts and other source files in .NET from a text template, with loops, lookups and control over blank lines."
+parent: Guides
+nav_order: 6
+---
+
+# Generate scripts and code
+
+Code generators, project scaffolding and installers all turn a small model into text files. A template keeps the shape of the file visible, and your own methods supply the details.
+
+## Generate a class
+
+```csharp
+var columns = new Dictionary<string, string> { ["Id"] = "int", ["Total"] = "decimal", ["Note"] = "string?" };
+
+var options = new TemplateOptions()
+    .AddVariable( "name", "Order" )
+    .AddVariable( "columns", string.Join( ',', columns.Keys ) )
+    .AddMethod( "TypeOf" ).Expression<string, string>( column => columns[column] );
+
+var template =
+    """
+    public class {{name}}
+    {
+    {{each column:x => x.columns.Split( ',' )}}    public {{x => x.TypeOf( x.column )}} {{column}} { get; set; }
+    {{/each}}}
+    """;
+
+Console.WriteLine( Template.Render( template, options ) );
+```
+
+```text
+public class Order
+{
+    public int Id { get; set; }
+    public decimal Total { get; set; }
+    public string? Note { get; set; }
+}
+```
+
+The model stays in your code. The variable holds the names to loop over, and the method looks up everything else about them.
+
+## Control blank lines
+
+Statements write nothing themselves, but the line breaks around them are part of the template. In the example above, `{{each}}` and `{{/each}}` both sit at the start of a line. Each item then adds exactly one line, and no blank line is left at the end.
+
+## Separate items
+
+Write a separator before every item except the first:
+
+```csharp
+var options = new TemplateOptions().AddVariable( "names", "id,total,note" );
+
+var template = """insert into orders ({{each n:x => x.names.Split( ',' )}}{{if x => x.n != x.names.Split( ',' )[0]}}, {{/if}}{{n}}{{/each}})""";
+
+Console.WriteLine( Template.Render( template, options ) );
+```
+
+```text
+insert into orders (id, total, note)
+```
+
+When an item needs no logic of its own, joining them is shorter: `{{x => string.Join( ", ", x.names.Split( ',' ) )}}`.
+
+## Count with while
+
+```csharp
+var options = new TemplateOptions()
+    .AddVariable( "i", "1" )
+    .AddVariable( "count", "3" );
+
+var template = "{{while x => x.i<int> <= x.count<int>}}node{{i}} {{i:{{x => x.i<int> + 1}}}}{{/while}}";
+
+Console.WriteLine( Template.Render( template, options ) );
+```
+
+```text
+node1 node2 node3 
+```
+
+## Choose delimiters for the target language
+
+| Generating | Use |
+|------------|-----|
+| C#, JSON, SQL, shell scripts | `{{ }}`, the default |
+| Helm charts, GitHub Actions, Vue or Angular templates | `#{ }` |
+| Ruby, or anything else with `#{ }` | `{{ }}` or `${ }` |
+
+See [token delimiters](../syntax/tokens.html#token-delimiters).

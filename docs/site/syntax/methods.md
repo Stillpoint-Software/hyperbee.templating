@@ -1,47 +1,50 @@
 ---
 layout: default
 title: Methods
-description: "Call .NET methods inside template expressions, and register your own methods with TemplateOptions.AddMethod."
-parent: Syntax
+description: "Call .NET methods in template expressions, and register your own with TemplateOptions.AddMethod, with up to nine typed parameters."
+parent: Reference
 nav_order: 4
 ---
 
-# Templating Methods
+# Methods
 
-## Methods
+## .NET methods
 
-Templating supports two types of methods:
-
-- Framework Methods
-- User-Defined Methods
-
-The syntax for invoking **framework** methods, and **user-defined** methods is the same; the difference lies in how **user-defined** methods are declared.
-
-### Framework Method Invocation
-
-You can invoke framework methods within the template. 
-
-| Syntax                                | Description                                
-|---------------------------------------|---------------------------------
-| `{{x => x.variable.ToUpper()}}`       | Invoke a framework method.           
-
-### User-Defined Methods
-
-You can define custom methods and use them within the template. Register them with `AddMethod( name ).Expression<TInput, TOutput>( ... )`.
-The last type is the return type. A method can have up to nine parameters.
-
-| Syntax                                | Description
-|---------------------------------------|------------
-| `{{x => x.CustomUpper( x.variable )}}`| Invoke a user-defined method. 
+An expression can call any method of the value it has. A variable is a string, so its methods are the ones you know:
 
 ```csharp
+var options = new TemplateOptions().AddVariable( "name", "Ada Lovelace" );
 
-var options = new TemplateOptions()
-    .AddVariable( "name", "me" )
-    .AddMethod( "CustomUpper" ).Expression<string, string>( arg => arg.ToUpper() ) ;
+var template = "{{x => x.name.Split( ' ' )[0].ToUpper()}} {{x => x.name.Substring( 4 ).PadRight( 10, '.' )}}";
 
-var template = "hello {{x => x.CustomUpper(x.name)}}.";
-
-var result = Template.Render(template, options);
-Console.WriteLine(result); // Output: hello ME.
+Console.WriteLine( Template.Render( template, options ) );
 ```
+
+```text
+ADA Lovelace..
+```
+
+## Your own methods
+
+Register a method with `AddMethod( name ).Expression<...>( ... )`. The type arguments are the parameters, and the last one is the return type. A method can have up to nine parameters.
+
+```csharp
+var options = new TemplateOptions()
+    .AddVariable( "bytes", "1536" )
+    .AddMethod( "Kilobytes" ).Expression<int, string>( value => $"{value / 1024.0:0.0} KB" )
+    .AddMethod( "Join" ).Expression<string, string, string>( ( first, second ) => $"{first} and {second}" );
+
+var template = """{{x => x.Kilobytes( x.bytes<int> )}}, {{x => x.Join( "Alice", "Bob" )}}""";
+
+Console.WriteLine( Template.Render( template, options ) );
+```
+
+```text
+1.5 KB, Alice and Bob
+```
+
+- **Pass the exact parameter type.** `x.bytes` is a string, and `x.bytes<int>` is an `int`.
+- **The result is an `object`.** Cast it to use its members: `((string) x.Join( "a", "b" )).Length`.
+- **A method is ordinary .NET code.** It can use your services, read files, or call another library.
+
+An exception in a method is handled like any other failed expression. See [Errors](errors.html).
