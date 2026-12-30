@@ -105,7 +105,7 @@ internal class TokenParser
         if ( char.IsWhiteSpace( span[4] ) )
             throw new TemplateException( "Invalid `else` statement. Invalid trailing characters." );
 
-        return TokenType.Value; // Treat as a token name starting with `else*`
+        return TokenType.Undefined; // a token name that starts with `else`
     }
 
     private static TokenType ParseEndIfToken( ReadOnlySpan<char> span )
