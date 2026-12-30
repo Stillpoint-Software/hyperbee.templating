@@ -161,7 +161,7 @@ blue
 
 ## Lists and names
 
-Keep a list in one variable, such as `servers = web1,web2`. A higher layer then replaces the whole list. Avoid looping over the variables themselves: that visits every layer, including values that have been overridden, in no fixed order.
+Keep a list in one variable, such as `servers = web1,web2`. A higher layer then replaces the whole list. To loop over the variables themselves, use `variables.EnumerateItems()`. It gives each name once, with the value that applies, in no fixed order. A plain `foreach` over `variables` visits every layer, including values that have been overridden.
 
 If the names come from people, ignore their case. With this dictionary, `Host` and `host` are the same name:
 
