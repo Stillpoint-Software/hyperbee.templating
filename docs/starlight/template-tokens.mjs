@@ -42,8 +42,9 @@ function fillGaps(parts, start, end) {
 
 function openerAt(text, at) {
   if (text.startsWith('{{', at)) {
-    // ${{ }} belongs to other tools, and {{Error (1):name}} is output
-    return text[at - 1] === '$' || text.startsWith('{{Error (', at) ? undefined : '{{';
+    // ${{ name }} belongs to other tools, but ${{x => ...}} is a price. {{Error (1):name}} is output.
+    const foreign = text[at - 1] === '$' && !/^\{\{\s*\w+\s*=>/.test(text.slice(at, at + 60));
+    return foreign || text.startsWith('{{Error (', at) ? undefined : '{{';
   }
   return /^[#$]\{\s*[A-Za-z]\w*\s*\}/.test(text.slice(at, at + 60)) ? text.slice(at, at + 2) : undefined;
 }
