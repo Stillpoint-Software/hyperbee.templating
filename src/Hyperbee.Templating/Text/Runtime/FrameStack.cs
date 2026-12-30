@@ -30,6 +30,8 @@ internal sealed class FrameStack
     public bool IsTokenType( TokenType compare )
         => _stack.Count > 0 && _stack.Peek().Token.TokenType == compare;
 
+    public bool HasLoop => _stack.Any( frame => frame.Token.TokenType.HasFlag( TokenType.LoopStart ) );
+
     public bool IsTruthy => _stack.Count == 0 || _stack.Peek().Truthy;
 
     public bool IsFalsy => !IsTruthy;

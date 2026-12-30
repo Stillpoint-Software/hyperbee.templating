@@ -1,5 +1,4 @@
-﻿using System.Buffers;
-using Hyperbee.Templating.Configure;
+﻿using Hyperbee.Templating.Configure;
 using Hyperbee.Templating.Core;
 
 namespace Hyperbee.Templating.Text.Runtime;
@@ -15,12 +14,6 @@ public class TemplateParser
     private readonly string _tokenLeft;
     private readonly string _tokenRight;
 
-    private enum TemplateScanner
-    {
-        Text,
-        Token
-    }
-
     public TemplateParser( TemplateOptions options )
     {
         options ??= new TemplateOptions();
@@ -34,155 +27,63 @@ public class TemplateParser
 
     internal (string TokenLeft, string TokenRight) TokenDelimiters() => (_tokenLeft, _tokenRight);
 
-    internal void ParseTemplate( ReadOnlySpan<char> templateSpan, TextWriter writer )
+    internal void ParseTemplate( ReadOnlySpan<char> template, TextWriter writer )
     {
-        var bufferManager = new BufferManager( templateSpan );
-        ParseTemplate( ref bufferManager, null, writer );
+        var buffer = new BufferManager( template );
+        ParseTemplate( ref buffer, writer );
     }
 
     internal void ParseTemplate( TextReader reader, TextWriter writer )
     {
-        var bufferSize = GetAdjustedBufferSize( BufferSize, _tokenLeft.Length, _tokenRight.Length );
-        var bufferManager = new BufferManager( bufferSize );
-
-        ParseTemplate( ref bufferManager, reader, writer );
-
-        return;
-
-        static int GetAdjustedBufferSize( int bufferSize, int tokenLeftSize, int tokenRightSize )
-        {
-            // because of the way we read the buffer, we need to ensure that the buffer size
-            // is at least the size of the longest token delimiter plus one character.
-
-            var maxDelimiter = Math.Max( tokenLeftSize, tokenRightSize );
-            return Math.Max( bufferSize, maxDelimiter + 1 );
-        }
+        var buffer = new BufferManager( reader, BufferSize );
+        ParseTemplate( ref buffer, writer );
     }
 
-    // parse incremental template
-
-    private void ParseTemplate( ref BufferManager bufferManager, TextReader reader, TextWriter writer )
+    private void ParseTemplate( ref BufferManager buffer, TextWriter writer )
     {
-        var tokenWriter = new ArrayBufferWriter<char>(); // defaults to 256  
-        var scanner = TemplateScanner.Text;
-        var ignore = false;
-        var loopDepth = 0;
-
-        IndexOfState indexOfState = default; // index-of for right token delimiter could span buffer reads
         var state = new TemplateState(); // template state for this parsing session
 
         try
         {
             while ( true )
             {
-                var span = bufferManager.ReadSpan( reader );
+                var span = buffer.CurrentSpan;
+                var start = span.IndexOf( _tokenLeft );
 
-                while ( !span.IsEmpty )
+                // write the text before the token
+
+                var textLength = start >= 0 ? start : GetTextLength( span, buffer.IsCompleted );
+
+                if ( state.Frames.IsTruthy )
+                    writer.Write( span[..textLength] );
+
+                buffer.Position += textLength;
+
+                // find the token end
+
+                var token = start >= 0 ? span[(start + _tokenLeft.Length)..] : default;
+                var tokenLength = start >= 0 ? IndexOfTokenEnd( token ) : -1;
+
+                if ( tokenLength >= 0 )
                 {
-                    state.CurrentPos = bufferManager.CurrentPosition;
-                    int pos;
-
-                    switch ( scanner )
-                    {
-                        case TemplateScanner.Text:
-                            {
-                                pos = span.IndexOf( _tokenLeft );
-
-                                // match: write to start of token
-                                if ( pos >= 0 )
-                                {
-                                    // write content
-                                    if ( !ignore )
-                                        writer.Write( span[..pos] );
-
-                                    span = bufferManager.GetCurrentSpan( pos + _tokenLeft.Length );
-
-                                    // transition state
-                                    scanner = TemplateScanner.Token;
-                                    continue;
-                                }
-
-                                // no-match: write content. unless this is the end of the template,
-                                // keep back what could be the start of a delimiter
-                                var contentLength = bufferManager.IsCompleted
-                                    ? span.Length
-                                    : span.Length - (_tokenLeft.Length - 1);
-
-                                if ( contentLength > 0 )
-                                {
-                                    if ( !ignore )
-                                        writer.Write( span[..contentLength] );
-
-                                    bufferManager.AdvanceCurrentSpan( contentLength );
-                                }
-
-                                break;
-                            }
-
-                        case TemplateScanner.Token:
-                            {
-                                // scan: find closing token pattern
-                                // token may span multiple reads so track search state
-                                pos = IndexOfIgnoreQuotedContent( span, _tokenRight, bufferManager.IsCompleted, ref indexOfState, out var scanned );
-
-                                // match: process completed token
-                                if ( pos >= 0 )
-                                {
-                                    indexOfState = default;
-
-                                    // update CurrentPos to point to the first character after the token
-                                    state.CurrentPos += pos + _tokenRight.Length;
-
-                                    // process token
-                                    tokenWriter.Write( span[..pos] );
-                                    span = bufferManager.GetCurrentSpan( pos + _tokenRight.Length );
-
-                                    var token = TokenParser.ParseToken( tokenWriter.WrittenSpan, state.NextTokenId++ );
-                                    var tokenAction = TokenProcessor.ProcessToken( token, state, out var tokenValue );
-
-                                    tokenWriter.Clear();
-                                    scanner = TemplateScanner.Text;
-
-                                    // loop handling
-                                    ProcessFrame( state.CurrentFrame(), tokenAction, token.TokenType, ref span, ref bufferManager, ref loopDepth );
-
-                                    if ( tokenAction == TokenAction.ContinueLoop )
-                                        continue;
-
-
-                                    // write value
-                                    if ( tokenAction != TokenAction.Ignore )
-                                        WriteTokenValue( writer, tokenValue, tokenAction, state );
-
-                                    ignore = state.Frames.IsFalsy;
-
-                                    continue;
-                                }
-
-                                // no-match eof: incomplete token
-                                if ( bufferManager.IsCompleted )
-                                    throw new TemplateException( "Missing right token delimiter." );
-
-                                // no-match: save the part of the token that was scanned
-                                tokenWriter.Write( span[..scanned] );
-                                bufferManager.AdvanceCurrentSpan( scanned );
-
-                                break;
-                            }
-
-                        default:
-                            throw new ArgumentOutOfRangeException( scanner.ToString(), $"Invalid scanner state: {scanner}." );
-                    }
-
-                    span = []; // clear span for read
+                    buffer.Position += _tokenLeft.Length + tokenLength + _tokenRight.Length;
+                    ProcessToken( token[..tokenLength], ref buffer, writer, state );
+                    continue;
                 }
 
-                if ( bufferManager.IsCompleted )
-                    break;
-            }
+                // no complete token: read more, and scan again from the current position
 
-            if ( scanner == TemplateScanner.Token )
-                throw new TemplateException( "Missing right token delimiter." );
+                if ( !buffer.IsCompleted )
+                {
+                    buffer.Read( keepText: state.Frames.HasLoop );
+                    continue;
+                }
+
+                if ( start >= 0 )
+                    throw new TemplateException( "Missing right token delimiter." );
+
+                break;
+            }
 
             if ( state.Frames.Depth != 0 )
                 throw new TemplateException( "Missing end if, end while, or end each.", state.Frames.Peek().Token.Id );
@@ -198,43 +99,28 @@ public class TemplateParser
         finally
         {
             writer.Flush();
-            bufferManager.ReleaseBuffers();
+            buffer.Release();
         }
+    }
 
-        return;
+    // unless the template is complete, keep back what could be the start of a delimiter
 
-        static void ProcessFrame( Frame frame, TokenAction tokenAction, TokenType tokenType, ref ReadOnlySpan<char> span, ref BufferManager bufferManager, ref int loopDepth )
-        {
-            // loop handling
+    private int GetTextLength( ReadOnlySpan<char> span, bool isCompleted )
+    {
+        return isCompleted ? span.Length : Math.Max( 0, span.Length - (_tokenLeft.Length - 1) );
+    }
 
-            if ( tokenAction == TokenAction.ContinueLoop )
-            {
-                // Reset position to the start of the loop block
-                bufferManager.Position( frame.StartPos );
-                span = bufferManager.GetCurrentSpan();
-                return;
-            }
+    private void ProcessToken( ReadOnlySpan<char> token, ref BufferManager buffer, TextWriter writer, TemplateState state )
+    {
+        state.CurrentPos = buffer.Position; // a loop continues from the end of its start token
 
-            // no loop buffer management required for fixed buffer
+        var tokenDefinition = TokenParser.ParseToken( token, state.NextTokenId++ );
+        var tokenAction = TokenProcessor.ProcessToken( tokenDefinition, state, out var value );
 
-            if ( bufferManager.IsFixed )
-                return;
-
-            // loop buffer management
-
-            if ( tokenType.HasFlag( TokenType.LoopStart ) )
-            {
-                if ( loopDepth++ == 0 )
-                    bufferManager.SetGrow( true );
-            }
-            else if ( tokenType.HasFlag( TokenType.LoopEnd ) )
-            {
-                if ( --loopDepth != 0 )
-                    return;
-
-                bufferManager.SetGrow( false );
-            }
-        }
+        if ( tokenAction == TokenAction.ContinueLoop )
+            buffer.Position = state.Frames.Peek().StartPos;
+        else
+            WriteTokenValue( writer, value, tokenAction, state );
     }
 
     private void WriteTokenValue( TextWriter writer, ReadOnlySpan<char> value, TokenAction tokenAction, TemplateState state, int recursionCount = 0 )
@@ -276,7 +162,7 @@ public class TemplateParser
 
             // find token end
 
-            var stop = IndexOfIgnoreQuotedContent( value, _tokenRight );
+            var stop = IndexOfTokenEnd( value );
 
             if ( stop == -1 )
                 throw new TemplateException( "Missing right token delimiter." );
@@ -301,105 +187,49 @@ public class TemplateParser
         } while ( start != -1 );
     }
 
-    // IndexOf helper
+    // Finds the right delimiter that ends a token. Quoted strings, and delimiters that are nested in a
+    // code expression, are ignored.
 
-    private record struct IndexOfState()
+    private int IndexOfTokenEnd( ReadOnlySpan<char> span )
     {
-        public bool Quoted = false;
-        public bool Escape = false; // honor quote escaping
-        public int BraceCount = 0;
-    }
+        var depth = 0;
+        var pos = 0;
 
-    private int IndexOfIgnoreQuotedContent( ReadOnlySpan<char> span, ReadOnlySpan<char> value )
-    {
-        IndexOfState state = default;
-        return IndexOfIgnoreQuotedContent( span, value, true, ref state, out _ );
-    }
-
-    private int IndexOfIgnoreQuotedContent( ReadOnlySpan<char> span, ReadOnlySpan<char> value, bool isCompleted, ref IndexOfState state, out int scanned )
-    {
-        // Look for value pattern in span ignoring quoted strings and code expression braces.
-        //
-        // When there is no match, `scanned` is the number of characters that `state` accounts for.
-        // The caller must continue from there: scanning a character twice would count it twice.
-
-        const char quoteChar = '"';
-        const char doubleQuoteChar = (char) 34;
-
-        var tokenLeftSpan = _tokenLeft.AsSpan();
-        var tokenRightSpan = _tokenRight.AsSpan();
-
-        // Stop where a delimiter could continue in text that has not been read yet
-        var lookahead = isCompleted ? value.Length : Math.Max( tokenLeftSpan.Length, tokenRightSpan.Length );
-        var limit = span.Length - (lookahead - 1);
-
-        int i;
-
-        for ( i = 0; i < limit; i++ )
+        while ( true )
         {
-            var c = span[i];
+            var offset = span[pos..].IndexOfAny( '"', _tokenLeft[0], _tokenRight[0] );
 
-            if ( state.Quoted )
+            if ( offset == -1 )
+                return -1;
+
+            pos += offset;
+            var current = span[pos..];
+
+            if ( current[0] == '"' )
             {
-                if ( (c == quoteChar || c == doubleQuoteChar) && !state.Escape )
-                    state.Quoted = false;
+                var quotedLength = current.QuotedLength();
 
-                state.Escape = c == '\\' && !state.Escape;
-                continue;
+                if ( quotedLength == -1 )
+                    return -1;
+
+                pos += quotedLength;
             }
-
-            switch ( c )
+            else if ( current.StartsWith( _tokenLeft ) )
             {
-                case quoteChar:
-                    state.Quoted = true;
-                    state.Escape = false;
-                    break;
+                depth++;
+                pos += _tokenLeft.Length;
+            }
+            else if ( current.StartsWith( _tokenRight ) )
+            {
+                if ( depth-- == 0 )
+                    return pos;
 
-                //case var _ when c == doubleQuoteChar:
-                //    state.Quoted = true;
-                //    state.Escape = false;
-                //    break;
-
-                case var _ when c == tokenLeftSpan[0]:
-                    switch ( tokenLeftSpan.Length )
-                    {
-                        case 1:
-                            state.BraceCount++;
-                            break;
-                        case 2 when i + 1 < span.Length && span[i + 1] == tokenLeftSpan[1]:
-                            state.BraceCount++;
-                            i++;
-                            break;
-                    }
-
-                    break;
-
-                case var _ when c == tokenRightSpan[0] && state.BraceCount > 0:
-                    switch ( tokenRightSpan.Length )
-                    {
-                        case 1:
-                            state.BraceCount--;
-                            break;
-                        case 2 when i + 1 < span.Length && span[i + 1] == tokenRightSpan[1]:
-                            state.BraceCount--;
-                            i++;
-                            break;
-                    }
-
-                    break;
-
-                default:
-                    if ( span[i..].StartsWith( value ) )
-                    {
-                        scanned = i;
-                        return i;
-                    }
-
-                    break;
+                pos += _tokenRight.Length;
+            }
+            else
+            {
+                pos++;
             }
         }
-
-        scanned = i;
-        return -1;
     }
 }

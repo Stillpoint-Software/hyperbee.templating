@@ -58,6 +58,21 @@ internal static class ReadOnlySpanExtensions
         return -1;
     }
 
+    // Length of the quoted string at the start of the span, with its quotes, or -1 if it does not end
+
+    public static int QuotedLength( this ReadOnlySpan<char> span )
+    {
+        for ( var pos = 1; pos < span.Length; pos++ )
+        {
+            if ( span[pos] == '\\' )
+                pos++; // ignore the escaped character
+            else if ( span[pos] == '"' )
+                return pos + 1;
+        }
+
+        return -1;
+    }
+
     // indexof that ignores values within delimited parts of the string (such as quotes)
 
     private static ReadOnlySpan<char> DefaultDelimiters => "\"'".AsSpan();
