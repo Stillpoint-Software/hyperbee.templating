@@ -45,4 +45,43 @@ public class TemplateParserLinkedDictionaryTests
 
         Assert.AreEqual( expected, result );
     }
+
+    [TestMethod]
+    public void Should_render_same_result_from_copied_source()
+    {
+        // arrange
+
+        const string template = "{{address}} {{log}}";
+
+        var source = new LinkedDictionary<string, string>();
+
+        source.Push( "defaults", new Dictionary<string, string>
+        {
+            ["address"] = "{{host}}:5432",
+            ["host"] = "localhost",
+            ["log"] = "info"
+        } );
+
+        source.Push( "production", new Dictionary<string, string>
+        {
+            ["host"] = "db.internal"
+        } );
+
+        source.Push( "machine", new Dictionary<string, string>
+        {
+            ["log"] = "debug"
+        } );
+
+        var copy = new LinkedDictionary<string, string>( source );
+
+        // act
+
+        var sourceResult = Template.Render( template, new TemplateOptions( source ) );
+        var copyResult = Template.Render( template, new TemplateOptions( copy ) );
+
+        // assert
+
+        Assert.AreEqual( "db.internal:5432 debug", sourceResult );
+        Assert.AreEqual( sourceResult, copyResult );
+    }
 }
