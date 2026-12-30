@@ -1,4 +1,6 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
 using Hyperbee.Templating.Configure;
 using Hyperbee.Templating.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -20,6 +22,60 @@ public class TemplateParserTokenSyntaxTests
 
         // assert
         Assert.AreEqual( "a me b", result );
+    }
+
+    // Braces and quotes in a character literal are not part of the token syntax
+
+    [TestMethod]
+    [Timeout( 10_000 )]
+    [DataRow( "x => x.open.Split( '{' )[1]", "b" )]
+    [DataRow( "x => x.close.Split( '}' )[1]", "b" )]
+    [DataRow( "x => x.quote.Split( '\"' )[1]", "b" )]
+    [DataRow( "x => x.apostrophe.Split( '\\'' )[1]", "b" )]
+    [DataRow( "x => { return x.open.Split( '{' )[1] + x.close.Split( '}' )[1]; }", "bb" )]
+    [DataRow( "x => { /* don't stop */ return x.name; }", "me" )]
+    [DataRow( "x => (x.name + \"{\" + '}').Length", "4" )]
+    public void Should_render_expression_with_literals( string expression, string expected )
+    {
+        foreach ( var style in Enum.GetValues<TokenStyle>() )
+        {
+            // arrange
+            var options = Options().SetTokenStyle( style );
+            var (left, right) = options.TokenDelimiters();
+            var template = $"a {left}{expression} {right} c {left}v:{left}{expression} {right}{right}{left}v{right}";
+
+            // act
+            var result = Template.Render( template, options );
+            var piecewise = Template.Render( new OneCharacterReader( template ), options );
+
+            // assert
+            Assert.AreEqual( $"a {expected} c {expected}", result, $"{style}" );
+            Assert.AreEqual( result, piecewise, $"{style}, read in pieces" );
+        }
+    }
+
+    // Text is not code. Only the token's own delimiters have a meaning in it.
+
+    [TestMethod]
+    [Timeout( 10_000 )]
+    [DataRow( TokenStyle.DollarBrace, "${v:a { b}[${v}]", "[a { b]" )]
+    [DataRow( TokenStyle.PoundBrace, "#{v:a { b}[#{v}]", "[a { b]" )]
+    [DataRow( TokenStyle.DoubleBrace, "{{v:a { b}}[{{v}}]", "[a { b]" )]
+    [DataRow( TokenStyle.DoubleBrace, "{{v:a } b}}[{{v}}]", "[a } b]" )]
+    [DataRow( TokenStyle.DollarBrace, "${v:'${name}'}[${v}]", "['me']" )]
+    [DataRow( TokenStyle.DollarBrace, "${v:don't}[${v}]", "[don't]" )]
+    [DataRow( TokenStyle.PoundBrace, "#{v:don't}[#{v}]", "[don't]" )]
+    [DataRow( TokenStyle.SingleBrace, "{v:don't}[{v}]", "[don't]" )]
+    [DataRow( TokenStyle.DoubleBrace, "{{v:don't}}[{{v}}]", "[don't]" )]
+    public void Should_render_text_with_braces_and_apostrophes( TokenStyle style, string template, string expected )
+    {
+        // act
+        var result = Template.Render( template, Options().SetTokenStyle( style ) );
+        var piecewise = Template.Render( new OneCharacterReader( template ), Options().SetTokenStyle( style ) );
+
+        // assert
+        Assert.AreEqual( expected, result );
+        Assert.AreEqual( expected, piecewise );
     }
 
     [TestMethod]
@@ -72,6 +128,10 @@ public class TemplateParserTokenSyntaxTests
     private static TemplateOptions Options() => new( new Dictionary<string, string>
     {
         ["name"] = "me",
+        ["open"] = "a{b",
+        ["close"] = "a}b",
+        ["quote"] = "a\"b",
+        ["apostrophe"] = "a'b",
         ["yes"] = "yes",
         ["no"] = "0",
         ["i"] = "0",
@@ -81,4 +141,9 @@ public class TemplateParserTokenSyntaxTests
         ["whiles"] = "3",
         ["eachone"] = "4"
     } );
+
+    private sealed class OneCharacterReader( string text ) : StringReader( text )
+    {
+        public override int Read( char[] buffer, int index, int count ) => base.Read( buffer, index, Math.Min( count, 1 ) );
+    }
 }

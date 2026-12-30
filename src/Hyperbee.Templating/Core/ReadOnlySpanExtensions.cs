@@ -60,4 +60,18 @@ internal static class ReadOnlySpanExtensions
 
         return span.Length;
     }
+
+    // Length of the character literal at the start of the span, such as '{' or '\''. An apostrophe that
+    // does not start a literal has length 1. One that is too near the end to tell takes the whole span.
+
+    public static int CharacterLiteralLength( this ReadOnlySpan<char> span )
+    {
+        var isEscaped = span.Length > 1 && span[1] == '\\';
+        var length = isEscaped ? 4 : 3;
+
+        if ( span.Length < length )
+            return span.Length;
+
+        return span[length - 1] == '\'' ? length : 1;
+    }
 }

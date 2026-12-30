@@ -13,7 +13,8 @@ public class TemplateParser
     private readonly int _maxTokenDepth;
     private readonly string _tokenLeft;
     private readonly string _tokenRight;
-    private readonly string _nestedLeft; // the braces that _tokenRight closes
+    private readonly string _codeLeft; // opens a brace pair in code that _tokenRight would close
+    private readonly string _tokenEndChars; // the characters that matter when looking for a token end
 
     public TemplateParser( TemplateOptions options )
     {
@@ -21,7 +22,8 @@ public class TemplateParser
 
         _maxTokenDepth = options.MaxTokenDepth;
         (_tokenLeft, _tokenRight) = options.TokenDelimiters();
-        _nestedLeft = new string( '{', _tokenRight.Length );
+        _codeLeft = _tokenRight.Length == 1 ? "{" : "{{";
+        _tokenEndChars = _tokenLeft[0] == '{' ? "\"'={}" : "\"'={}" + _tokenLeft[0];
 
         TokenParser = new TokenParser( options );
         TokenProcessor = new TokenProcessor( options );
@@ -171,31 +173,45 @@ public class TemplateParser
         WriteText( writer, value, state );
     }
 
-    // Finds the right delimiter that ends a token, ignoring quoted strings and nested braces
+    // Finds the right delimiter that ends a token, ignoring quoted strings and nested tokens.
+    // After a fat arrow the token is code, so character literals and nested braces are ignored too.
 
     private int IndexOfTokenEnd( ReadOnlySpan<char> span )
     {
+        var isCode = false;
+        var nestedLeft = _tokenLeft;
         var depth = 0;
 
         for ( var pos = 0; pos < span.Length; pos++ )
         {
-            var offset = span[pos..].IndexOfAny( '"', _nestedLeft[0], _tokenRight[0] );
+            var offset = span[pos..].IndexOfAny( _tokenEndChars );
 
             if ( offset == -1 )
                 break;
 
             pos += offset;
+            var current = span[pos..];
 
-            if ( span[pos] == '"' )
+            if ( current[0] == '"' )
             {
                 pos = span.IndexOfClosingQuote( pos );
             }
-            else if ( span[pos..].StartsWith( _nestedLeft ) )
+            else if ( current[0] == '\'' )
+            {
+                if ( isCode )
+                    pos += current.CharacterLiteralLength() - 1;
+            }
+            else if ( current.StartsWith( "=>" ) )
+            {
+                isCode = true;
+                nestedLeft = _codeLeft;
+            }
+            else if ( current.StartsWith( nestedLeft ) )
             {
                 depth++;
-                pos += _nestedLeft.Length - 1;
+                pos += nestedLeft.Length - 1;
             }
-            else if ( span[pos..].StartsWith( _tokenRight ) )
+            else if ( current.StartsWith( _tokenRight ) )
             {
                 if ( depth-- == 0 )
                     return pos;
