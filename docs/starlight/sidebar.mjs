@@ -32,7 +32,7 @@ export function sidebarFromFrontMatter(dir) {
       .map((page) => {
         const items = childrenOf(page.title);
         return items.length
-          ? { label: page.title, items: [{ label: 'Introduction', slug: page.slug }, ...items] }
+          ? { label: page.title, items: [{ label: 'Overview', slug: page.slug }, ...items] }
           : { label: page.title, slug: page.slug };
       });
 

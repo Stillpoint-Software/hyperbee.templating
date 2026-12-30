@@ -20,6 +20,7 @@ export const GET: APIRoute = () => {
       .replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n/, '')
       // links between pages are relative, and mean nothing outside the site
       .replace(/\]\((?!https?:)([^)\s]+)\)/g, (_, link) => `](${new URL(link, url)})`)
+      .replace(/<a href="(?!https?:)([^"]+)">/g, (_, link) => `<a href="${new URL(link, url)}">`)
       .trim();
     return `Source: ${url}\n\n${body}`;
   });
