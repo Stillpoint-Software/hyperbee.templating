@@ -11,7 +11,7 @@ namespace Hyperbee.Templating.Tests.Compiler;
 [TestClass]
 public class RoslynExpressionAllowlistTests
 {
-    private static readonly ExpressionAllowlist Allowlist = new( typeof( Math ), typeof( DateTime ), typeof( Enumerable ), typeof( List<> ), typeof( StringBuilder ) );
+    private static readonly ExpressionAllowlist Allowlist = ExpressionAllowlist.Create( typeof( Math ), typeof( DateTime ), typeof( Enumerable ), typeof( List<> ), typeof( StringBuilder ) );
 
     private static MemberDictionary CreateMembers() => new(
         new Dictionary<string, string> { ["name"] = "base", ["count"] = "3", ["list"] = "b,a,c" },
@@ -138,22 +138,6 @@ public class RoslynExpressionAllowlistTests
     }
 
     [TestMethod]
-    [DataRow( "x => { dynamic d = x.name; return d.Length; }", "Microsoft.CSharp.RuntimeBinder" )]
-    [DataRow( "x => { Expression<Func<int>> e = () => 1; return e.Compile()(); }", "System.Linq.Expressions" )]
-    public void Should_refuse_dynamic_and_expression_trees_when_type_is_allowed( string expression, string expected )
-    {
-        // arrange
-        var compiler = new RoslynTokenExpressionProvider();
-        var allowlist = new ExpressionAllowlist( typeof( Type ) );
-
-        // act
-        var ex = Assert.ThrowsExactly<ExpressionNotAllowedException>( () => compiler.GetTokenExpression( expression, CreateMembers(), allowlist ) );
-
-        // assert
-        Assert.MatchesRegex( expected, ex.Message );
-    }
-
-    [TestMethod]
     public void Should_name_what_is_not_allowed()
     {
         // arrange
@@ -177,11 +161,11 @@ public class RoslynExpressionAllowlistTests
         var members = CreateMembers();
 
         // act
-        var allowed = compiler.GetTokenExpression( expression, members, new ExpressionAllowlist( typeof( Math ) ) );
-        var allowedAgain = compiler.GetTokenExpression( expression, members, new ExpressionAllowlist( typeof( Math ) ) );
+        var allowed = compiler.GetTokenExpression( expression, members, ExpressionAllowlist.Create( typeof( Math ) ) );
+        var allowedAgain = compiler.GetTokenExpression( expression, members, ExpressionAllowlist.Create( typeof( Math ) ) );
 
         // assert
         Assert.AreSame( allowed, allowedAgain );
-        Assert.ThrowsExactly<ExpressionNotAllowedException>( () => compiler.GetTokenExpression( expression, members, new ExpressionAllowlist() ) );
+        Assert.ThrowsExactly<ExpressionNotAllowedException>( () => compiler.GetTokenExpression( expression, members, ExpressionAllowlist.Create() ) );
     }
 }

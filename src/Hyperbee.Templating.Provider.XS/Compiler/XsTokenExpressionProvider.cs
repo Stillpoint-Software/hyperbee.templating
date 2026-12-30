@@ -14,7 +14,8 @@ public delegate TokenExpression CompileLambda( Expression<TokenExpression> lambd
 
 public sealed class XsTokenExpressionProvider : ITokenExpressionProvider
 {
-    private readonly ConcurrentDictionary<(string Code, ExpressionAllowlist Allowlist), TokenExpression> TokenExpressions = new();
+    private readonly ConcurrentDictionary<string, TokenExpression> TokenExpressions = new();
+    private readonly ConditionalWeakTable<ExpressionAllowlist, ConcurrentDictionary<string, TokenExpression>> AllowlistExpressions = new();
     private readonly CompileLambda _compile;
     private readonly TypeResolver _typeResolver;
     private readonly List<IParseExtension> _extensions;
@@ -31,23 +32,27 @@ public sealed class XsTokenExpressionProvider : ITokenExpressionProvider
         _xsParser = CreateParser( _typeResolver );
     }
 
-    public TokenExpression GetTokenExpression( string codeExpression, MemberDictionary members ) =>
-        GetTokenExpression( codeExpression, members, allowlist: null );
+    public TokenExpression GetTokenExpression( string codeExpression, MemberDictionary members )
+    {
+        return TokenExpressions.GetOrAdd(
+            codeExpression,
+            static ( code, provider ) => provider._compile( ParseLambda( provider._xsParser, code ) ),
+            this );
+    }
 
     public TokenExpression GetTokenExpression( string codeExpression, MemberDictionary members, ExpressionAllowlist allowlist )
     {
-        return TokenExpressions.GetOrAdd(
-            (codeExpression, allowlist),
-            static ( key, provider ) => key.Allowlist == null
-                ? provider._compile( ParseLambda( provider._xsParser, key.Code ) )
-                : provider.CompileAllowed( key.Code, key.Allowlist ),
-            this );
+        return AllowlistExpressions.GetOrCreateValue( allowlist ).GetOrAdd(
+            codeExpression,
+            static ( code, args ) => args.provider.CompileAllowed( code, args.allowlist ),
+            (provider: this, allowlist) );
     }
 
     [MethodImpl( MethodImplOptions.AggressiveInlining )]
     public void Reset()
     {
         TokenExpressions.Clear();
+        AllowlistExpressions.Clear();
     }
 
     private XsParser CreateParser( TypeResolver typeResolver ) =>

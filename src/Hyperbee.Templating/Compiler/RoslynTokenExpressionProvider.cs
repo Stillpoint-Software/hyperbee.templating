@@ -38,7 +38,11 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
 
     private sealed class RuntimeContext( ImmutableArray<MetadataReference> metadataReferences )
     {
-        public ConcurrentDictionary<(string Code, ExpressionAllowlist Allowlist), TokenExpression> TokenExpressions { get; } = new();
+        public ConcurrentDictionary<string, TokenExpression> TokenExpressions { get; } = new();
+
+        // An allowlist keeps its own expressions, and takes them along when it goes away
+        public ConditionalWeakTable<ExpressionAllowlist, RuntimeContext> AllowlistContexts { get; } = new();
+
 #if NETSTANDARD
         // Unused on netstandard2.1, which has no AssemblyLoadContext; see Compile.
         public ImmutableArray<MetadataReference> MetadataReferences { get; } = metadataReferences;
@@ -63,10 +67,14 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
     public TokenExpression GetTokenExpression( string codeExpression, MemberDictionary members, ExpressionAllowlist allowlist )
     {
         var context = __runtimeContext;
+
+        if ( allowlist != null )
+            context = context.AllowlistContexts.GetValue( allowlist, static _ => new RuntimeContext( MetadataReferences ) );
+
         return context.TokenExpressions.GetOrAdd(
-            (codeExpression, allowlist),
-            static ( key, args ) => Compile( key.Code, key.Allowlist, args.members, args.context ),
-            (members, context) );
+            codeExpression,
+            static ( code, args ) => Compile( code, args.allowlist, args.members, args.context ),
+            (allowlist, members, context) );
     }
 
     public static void Reset()
@@ -78,12 +86,7 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
     {
         // Create a shim to compile the expression
 
-        // Types on the allowlist can be used by their short names
-        var allowlistUsings = string.Concat( (allowlist?.Types ?? [])
-            .Select( type => type.Namespace )
-            .Where( name => !string.IsNullOrEmpty( name ) )
-            .Distinct()
-            .Select( name => $"using {name};" ) );
+        var allowlistUsings = string.Concat( (allowlist?.Namespaces ?? []).Select( name => $"using {name};" ) );
 
         var codeShim =
             $$"""
@@ -189,14 +192,12 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
         return methodDelegate;
     }
 
-    // The assemblies of the allowed types, and those that they reference, because the compiler needs
+    // Includes the assemblies that an allowlist's own assemblies reference, because the compiler needs
     // the types that their members mention. A reference lets an expression name a type, not use it.
 
     private static IEnumerable<MetadataReference> GetReferences( ExpressionAllowlist allowlist )
     {
-        return allowlist.Types
-            .Select( type => type.Assembly )
-            .Distinct()
+        return allowlist.Assemblies
             .SelectMany( assembly => assembly.GetReferencedAssemblies().Select( TryLoad ).Append( assembly ) )
             .Select( assembly => assembly?.Location )
             .Where( location => !string.IsNullOrEmpty( location ) )

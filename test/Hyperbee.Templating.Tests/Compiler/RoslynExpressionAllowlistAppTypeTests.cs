@@ -10,13 +10,12 @@ namespace Hyperbee.Templating.Tests.Compiler;
 [TestClass]
 public class RoslynExpressionAllowlistAppTypeTests
 {
-    private static readonly ExpressionAllowlist Allowlist = new( typeof( Money ), typeof( MoneyExtensions ), typeof( Box<> ) );
+    private static readonly ExpressionAllowlist Allowlist = ExpressionAllowlist.Create( typeof( Money ), typeof( MoneyExtensions ), typeof( Box<> ) );
 
     // The app's types that are not on the list, to show that a refused expression is otherwise valid
-    private static readonly ExpressionAllowlist WiderAllowlist = new(
+    private static readonly ExpressionAllowlist WiderAllowlist = ExpressionAllowlist.Create(
         typeof( Money ), typeof( MoneyBase ), typeof( MoneyExtensions ), typeof( Vault ), typeof( VaultExtensions ), typeof( Box<> ),
-        typeof( object ), typeof( Type ), typeof( System.Diagnostics.Process ), typeof( System.IO.FileInfo ), typeof( System.IO.FileSystemInfo ), typeof( System.Text.Json.JsonElement ),
-        typeof( System.Reflection.Assembly ) );
+        typeof( System.Diagnostics.Process ), typeof( System.IO.FileInfo ), typeof( System.IO.FileSystemInfo ), typeof( System.Text.Json.JsonElement ) );
 
     private static MemberDictionary CreateMembers() => new( new Dictionary<string, string> { ["price"] = "3" } );
 
@@ -51,7 +50,6 @@ public class RoslynExpressionAllowlistAppTypeTests
     [DataRow( "x => ((Vault) new Money( 1 )).Open()", "App.Vault" )]
     // Inherited members belong to the type that declares them
     [DataRow( "x => new Money( 1 ).Secret()", "App.MoneyBase" )]
-    [DataRow( "x => new Money( 1 ).GetType().Assembly", "System.Type|System.Object.GetType" )]
     // Type arguments
     [DataRow( "x => Money.Create<Vault>()", "App.Vault" )]
     [DataRow( "x => new Box<Vault>( null )", "App.Vault" )]

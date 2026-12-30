@@ -15,7 +15,7 @@ namespace Hyperbee.Templating.Tests.Compiler;
 [TestClass]
 public class XsExpressionAllowlistTests
 {
-    private static readonly ExpressionAllowlist Allowlist = new( typeof( Math ), typeof( DateTime ), typeof( Enumerable ), typeof( List<> ) );
+    private static readonly ExpressionAllowlist Allowlist = ExpressionAllowlist.Create( typeof( Math ), typeof( DateTime ), typeof( Enumerable ), typeof( List<> ) );
 
     private static MemberDictionary CreateMembers() => new(
         new Dictionary<string, string> { ["name"] = "base", ["count"] = "3", ["list"] = "b,a,c" },
