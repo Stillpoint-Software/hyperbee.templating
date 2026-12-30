@@ -55,6 +55,9 @@ public sealed class ExpressionAllowlist : IEquatable<ExpressionAllowlist>
     private readonly HashSet<Type> _types;
     private readonly int _hashCode;
 
+    // The types that were added to the built-in ones
+    internal IReadOnlyCollection<Type> Types => _types;
+
     /// <summary>Creates an allowlist.</summary>
     /// <param name="types">The types to allow. An open generic type, such as <c>typeof( List&lt;&gt; )</c>, allows every form of it.</param>
     public ExpressionAllowlist( params Type[] types )

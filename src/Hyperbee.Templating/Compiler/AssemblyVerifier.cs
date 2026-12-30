@@ -81,7 +81,7 @@ internal static class AssemblyVerifier
                 return Resolve( reader, (TypeReferenceHandle) reference.ResolutionScope ).GetNestedType( name, System.Reflection.BindingFlags.Public )
                     ?? throw new ExpressionNotAllowedException( $"The expression uses {name}, which cannot be resolved." );
 
-            var fullName = $"{reader.GetString( reference.Namespace )}.{name}";
+            var fullName = reference.Namespace.IsNil ? name : $"{reader.GetString( reference.Namespace )}.{name}";
             var assemblyName = reader.GetAssemblyReference( (AssemblyReferenceHandle) reference.ResolutionScope ).GetAssemblyName().FullName;
 
             return Type.GetType( $"{fullName}, {assemblyName}" )

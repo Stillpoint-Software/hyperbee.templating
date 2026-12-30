@@ -34,6 +34,8 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
         MetadataReference.CreateFromFile( typeof( IList ).Assembly.Location.Replace( "System.Private.CoreLib", "System.Collections" ) )
     ];
 
+    private static readonly ConcurrentDictionary<string, MetadataReference> AllowlistReferences = new();
+
     private sealed class RuntimeContext( ImmutableArray<MetadataReference> metadataReferences )
     {
         public ConcurrentDictionary<(string Code, ExpressionAllowlist Allowlist), TokenExpression> TokenExpressions { get; } = new();
@@ -76,6 +78,13 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
     {
         // Create a shim to compile the expression
 
+        // Types on the allowlist can be used by their short names
+        var allowlistUsings = string.Concat( (allowlist?.Types ?? [])
+            .Select( type => type.Namespace )
+            .Where( name => !string.IsNullOrEmpty( name ) )
+            .Distinct()
+            .Select( name => $"using {name};" ) );
+
         var codeShim =
             $$"""
                using System;
@@ -89,6 +98,7 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
                using System.ComponentModel;
                using Hyperbee.Templating.Text;
                using Hyperbee.Templating.Compiler;
+               {{allowlistUsings}}
                
                // Explicitly define the delegate type to prevent CS8917 errors
                public delegate object TokenExpression(IReadOnlyMemberDictionary members);
@@ -136,7 +146,7 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
         var compilation = CSharpCompilation.Create(
             assemblyName: $"TokenExpressionInvoker_{counter}",
             syntaxTrees: [CSharpSyntaxTree.Create( (CSharpSyntaxNode) rewrittenSyntaxTree, parseOptions )],
-            references: MetadataReferences,
+            references: allowlist == null ? MetadataReferences : [.. MetadataReferences, .. GetReferences( allowlist )],
             options: CompilationOptions );
 
         using var peStream = new MemoryStream( 4096 ); // size based on average expression size
@@ -177,6 +187,33 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
             .CreateDelegate( typeof( TokenExpression ) );
 
         return methodDelegate;
+    }
+
+    // The assemblies of the allowed types, and those that they reference, because the compiler needs
+    // the types that their members mention. A reference lets an expression name a type, not use it.
+
+    private static IEnumerable<MetadataReference> GetReferences( ExpressionAllowlist allowlist )
+    {
+        return allowlist.Types
+            .Select( type => type.Assembly )
+            .Distinct()
+            .SelectMany( assembly => assembly.GetReferencedAssemblies().Select( TryLoad ).Append( assembly ) )
+            .Select( assembly => assembly?.Location )
+            .Where( location => !string.IsNullOrEmpty( location ) )
+            .Distinct()
+            .Select( location => AllowlistReferences.GetOrAdd( location, path => MetadataReference.CreateFromFile( path ) ) );
+
+        static Assembly TryLoad( AssemblyName name )
+        {
+            try
+            {
+                return Assembly.Load( name );
+            }
+            catch ( IOException )
+            {
+                return null; // An app can run without an assembly that it never uses
+            }
+        }
     }
 }
 
