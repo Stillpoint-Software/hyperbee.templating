@@ -197,6 +197,17 @@
   }
 }
 
+/* Two results of one template, next to each other when there is room */
+.sl-markdown-content .hb-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+}
+.sl-markdown-content .hb-pair > * {
+  margin: 0;
+  min-width: 0;
+}
+
 /* Strengths on the home page */
 .sl-markdown-content .hb-facts {
   display: grid;

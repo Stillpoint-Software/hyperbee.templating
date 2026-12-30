@@ -1,6 +1,6 @@
 # Hyperbee.Templating
 
-> A fast, general text templating engine for .NET, with rich expressions, conditions, loops, inline definitions, user-defined methods and layered variables. Use it to generate email and messages, source code, scripts, SQL, reports, and configuration files. MIT licensed. Targets net11.0, net10.0, and netstandard2.1.
+> Smart Text Templates for .NET: a fast, general text templating engine, with rich expressions, conditions, loops, inline definitions, user-defined methods and layered variables. Use it to generate email and messages, source code, scripts, SQL, reports, and configuration files. MIT licensed. Targets net11.0, net10.0, and netstandard2.1.
 
 - Install: `dotnet add package Hyperbee.Templating`
 - Namespaces: `Hyperbee.Templating.Text` for `Template`, and `Hyperbee.Templating.Configure` for `TemplateOptions`.

@@ -1,28 +1,70 @@
 # Hyperbee.Templating
 
-`Hyperbee.Templating` is a fast text templating engine for .NET. Templates can use variables, rich expressions, conditions, loops, and your own methods. Use it to write emails, source code, scripts, SQL, reports and configuration files.
+**Smart Text Templates for .NET**
+
+`Hyperbee.Templating` is a fast text templating engine. Templates can use variables, rich expressions, conditions, loops, and your own methods. Use it to write emails, source code, scripts, SQL, reports and configuration files.
 
 ```
 dotnet add package Hyperbee.Templating
 ```
 
+A value can be a template too. Here `greeting` and `line` hold their own tokens, and the template loops, decides, calculates and calls your code:
+
 ```csharp
 using Hyperbee.Templating.Configure;
 using Hyperbee.Templating.Text;
 
-var template = "Hello {{name}}. {{if vip}}Welcome back! {{/if}}You have {{x => x.count<int> + 1}} messages.";
-
-var result = Template.Render( template, new TemplateOptions
+var catalog = new Dictionary<string, (string Title, int Price)>
 {
-    Variables =
-    {
-        ["name"] = "Ada",
-        ["vip"] = "yes",
-        ["count"] = "2"
-    }
-} );
+    ["tent"] = ("Two-person tent", 89),
+    ["lamp"] = ("Camp lamp", 24),
+    ["mug"] = ("Enamel mug", 12)
+};
 
-Console.WriteLine( result ); // Hello Ada. Welcome back! You have 3 messages.
+var template =
+    """
+    {{greeting}}
+
+    {{each id:x => x.cart.Split( ',' )}}{{line}}
+    {{/each}}
+    {{if x => x.total<int> >= 50}}Shipping is on us.{{else}}Add ${{x => 50 - x.total<int>}} more and shipping is free.{{/if}}
+    """;
+
+Console.WriteLine( Email( "Ada", "yes", "tent,lamp" ) );
+Console.WriteLine( "---" );
+Console.WriteLine( Email( "Sam", "no", "mug" ) );
+
+string Email( string name, string member, string cart )
+{
+    var total = cart.Split( ',' ).Sum( id => catalog[id].Price );
+
+    var options = new TemplateOptions()
+        .AddVariable( "greeting", "{{if member}}Welcome back, {{name}}!{{else}}Hi {{name}}, good to meet you.{{/if}}" )
+        .AddVariable( "line", "  * {{x => x.Title( x.id )}}, ${{x => x.Price( x.id )}}" )
+        .AddVariable( "name", name )
+        .AddVariable( "member", member )
+        .AddVariable( "cart", cart )
+        .AddVariable( "total", total.ToString() )
+        .AddMethod( "Title" ).Expression<string, string>( id => catalog[id].Title )
+        .AddMethod( "Price" ).Expression<string, int>( id => catalog[id].Price );
+
+    return Template.Render( template, options );
+}
+```
+
+```text
+Welcome back, Ada!
+
+  * Two-person tent, $89
+  * Camp lamp, $24
+
+Shipping is on us.
+---
+Hi Sam, good to meet you.
+
+  * Enamel mug, $12
+
+Add $38 more and shipping is free.
 ```
 
 Targets `net11.0`, `net10.0`, and `netstandard2.1`. MIT licensed. [Read the documentation](https://stillpoint-software.github.io/hyperbee.templating/).

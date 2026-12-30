@@ -1,11 +1,11 @@
 ---
 layout: default
-title: Text templates for .NET
-description: "Fast text templates for .NET: rich expressions, conditions, loops, your own methods and streaming files. Write email, code, SQL, reports and config."
+title: Smart Text Templates for .NET
+description: "Smart Text Templates for .NET: fast, with rich expressions, conditions, loops, your own methods and streaming files. Write email, code, SQL, reports and config."
 nav_order: 1
 tableOfContents: false
 hero:
-  title: Text templates for .NET
+  title: Smart Text Templates for .NET
   tagline: Write the text the way it should look. Add your data, real expressions and your own methods. Get emails, code, SQL, reports and config files, fast and at any size.
   image:
     alt: Hyperbee logo
@@ -20,26 +20,96 @@ hero:
       variant: minimal
 ---
 
-A template looks like the text you want, with tokens where the text changes:
+A template looks like the text you want, with tokens where the text changes. This one writes an email about a shopping cart:
 
 ```txt title="Template"
-Hi {{name}},
+{{greeting}}
 
-You left {{count}} {{x => x.count<int> == 1 ? "book" : "books"}} in your cart:
-{{each id:x => x.books.Split( ',' )}}  * {{x => x.Title( x.id )}}
-{{/each}}{{if member}}As a member, you pay no shipping.{{/if}}
+{{each id:x => x.cart.Split( ',' )}}{{line}}
+{{/each}}
+{{if x => x.total<int> >= 50}}Shipping is on us.{{else}}Add ${{x => 50 - x.total<int>}} more and shipping is free.{{/if}}
 ```
 
-```text
-Hi Ada,
+`greeting` and `line` are values, and **a value can be a template too**, with its own conditions, tokens and calls to your code:
 
-You left 2 books in your cart:
-  * The Night Train
-  * Salt & Honey
-As a member, you pay no shipping.
+```txt title="Values"
+greeting = {{if member}}Welcome back, {{name}}!{{else}}Hi {{name}}, good to meet you.{{/if}}
+line     =   * {{x => x.Title( x.id )}}, ${{x => x.Price( x.id )}}
 ```
 
-Those few lines use a variable, an expression, a loop, a condition, and a method from your own code. There is not much more to learn. [Build your first template](getting-started.html)
+Same template, two customers:
+
+<div class="hb-pair">
+
+```text title="Ada, a member with a tent and a lamp"
+Welcome back, Ada!
+
+  * Two-person tent, $89
+  * Camp lamp, $24
+
+Shipping is on us.
+```
+
+```text title="Sam, a new customer with one mug"
+Hi Sam, good to meet you.
+
+  * Enamel mug, $12
+
+Add $38 more and shipping is free.
+```
+
+</div>
+
+The template chose the greeting, repeated a line for each item, looked up titles and prices in the shop's own code, and worked out what Sam still has to spend.
+
+<details>
+<summary>See the C# that runs it</summary>
+
+```csharp
+using Hyperbee.Templating.Configure;
+using Hyperbee.Templating.Text;
+
+var catalog = new Dictionary<string, (string Title, int Price)>
+{
+    ["tent"] = ("Two-person tent", 89),
+    ["lamp"] = ("Camp lamp", 24),
+    ["mug"] = ("Enamel mug", 12)
+};
+
+var template =
+    """
+    {{greeting}}
+
+    {{each id:x => x.cart.Split( ',' )}}{{line}}
+    {{/each}}
+    {{if x => x.total<int> >= 50}}Shipping is on us.{{else}}Add ${{x => 50 - x.total<int>}} more and shipping is free.{{/if}}
+    """;
+
+Console.WriteLine( Email( "Ada", "yes", "tent,lamp" ) );
+Console.WriteLine( "---" );
+Console.WriteLine( Email( "Sam", "no", "mug" ) );
+
+string Email( string name, string member, string cart )
+{
+    var total = cart.Split( ',' ).Sum( id => catalog[id].Price );
+
+    var options = new TemplateOptions()
+        .AddVariable( "greeting", "{{if member}}Welcome back, {{name}}!{{else}}Hi {{name}}, good to meet you.{{/if}}" )
+        .AddVariable( "line", "  * {{x => x.Title( x.id )}}, ${{x => x.Price( x.id )}}" )
+        .AddVariable( "name", name )
+        .AddVariable( "member", member )
+        .AddVariable( "cart", cart )
+        .AddVariable( "total", total.ToString() )
+        .AddMethod( "Title" ).Expression<string, string>( id => catalog[id].Title )
+        .AddMethod( "Price" ).Expression<string, int>( id => catalog[id].Price );
+
+    return Template.Render( template, options );
+}
+```
+
+</details>
+
+[Build your first template](getting-started.html)
 
 ## Small, fast and capable
 
