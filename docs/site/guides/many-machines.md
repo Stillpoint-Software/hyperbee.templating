@@ -8,15 +8,19 @@ nav_order: 2
 
 # Deploy to many machines
 
-A deployment tool answers one question over and over: what is this setting, on this machine? Layer the variables from general to specific, push the machine's own values last, and render once for each target.
+Forty servers would be easy if they were all the same. But one has a different port, the workers need more threads, and every web server has to know about all the others.
+
+A deployment tool answers one question over and over: what is this setting, **on this machine**? Here is that part of the tool, in one page of code. It layers the variables from general to specific, puts the machine's own values on top, and renders once for each target.
 
 This guide needs `Hyperbee.Templating` and `Hyperbee.Collections`.
 
-```text title="service.template.conf"
+```ini title="service.template.conf"
 # {{machine}} ({{role}}, {{env}})
 listen = {{address}}:{{port}}
 workers = {{x => x.cores<int> * x.workers_per_core<int>}}
-{{if role_worker}}queue = {{queue}}{{else}}peers ={{each peer:x => x.web_servers.Split( ',' ).Where( s => s != x.machine )}} {{peer}}{{/each}}{{/if}}
+{{if role_worker}}queue = {{queue}}
+{{else}}peers ={{each s:x => x.web.Split( ',' ).Where( s => s != x.machine )}} {{s}}{{/each}}
+{{/if}}
 ```
 
 ```csharp
@@ -30,20 +34,24 @@ var layers = new Dictionary<string, Dictionary<string, string>>
         ["workers_per_core"] = "2",
         ["address"] = "{{machine}}.{{env}}.internal",
         ["queue"] = "orders-{{env}}",
-        ["web_servers"] = "web1,web2,web3"
+        ["web"] = "web1,web2,web3"
     },
     ["prod"] = new() { ["port"] = "443" },
-    ["worker"] = new() { ["role_worker"] = "yes", ["workers_per_core"] = "4" }
+    ["worker"] = new()
+    {
+        ["role_worker"] = "yes",
+        ["workers_per_core"] = "4"
+    }
 };
 
 var machines = new[]
 {
-    (Name: "web1", Role: "web", Values: new Dictionary<string, string> { ["cores"] = "8" }),
-    (Name: "web2", Role: "web", Values: new Dictionary<string, string> { ["cores"] = "8", ["port"] = "8443" }),
-    (Name: "job1", Role: "worker", Values: new Dictionary<string, string> { ["cores"] = "16" })
+    new Machine( "web1", "web", new() { ["cores"] = "8" } ),
+    new Machine( "web2", "web", new() { ["cores"] = "8", ["port"] = "8443" } ),
+    new Machine( "job1", "worker", new() { ["cores"] = "16" } )
 };
 
-var variables = new LinkedDictionary<string, string>( StringComparer.OrdinalIgnoreCase );
+var variables = new LinkedDictionary<string, string>();
 variables.Push( "defaults", layers["defaults"] );
 variables.Push( "prod", layers["prod"] );
 variables["env"] = "prod";
@@ -55,25 +63,28 @@ foreach ( var machine in machines )
     variables["machine"] = machine.Name;
     variables["role"] = machine.Role;
 
-    Template.Render( "service.template.conf", $"{machine.Name}.conf", new TemplateOptions( variables ) );
+    Template.Render( "service.template.conf", $"{machine.Name}.conf",
+        new TemplateOptions( variables ) );
 
     variables.Pop(); // machine
     variables.Pop(); // role
 }
+
+public record Machine( string Name, string Role, Dictionary<string, string> Values );
 ```
 
-`web2` overrides the port, and knows its peers:
+`web2` has its own port, and knows its neighbors but doesn't list itself:
 
-```text title="web2.conf"
+```ini title="web2.conf"
 # web2 (web, prod)
 listen = web2.prod.internal:8443
 workers = 16
 peers = web1 web3
 ```
 
-`job1` gets the worker settings:
+`job1` is a worker, so the same template gives it a queue and no peers:
 
-```text title="job1.conf"
+```ini title="job1.conf"
 # job1 (worker, prod)
 listen = job1.prod.internal:443
 workers = 64
@@ -99,7 +110,7 @@ var results = new ConcurrentDictionary<string, string>();
 
 Parallel.ForEach( new[] { "web1", "web2", "web3" }, machine =>
 {
-    var variables = new LinkedDictionary<string, string>( StringComparer.OrdinalIgnoreCase );
+    var variables = new LinkedDictionary<string, string>();
     variables.Push( "defaults", defaults );
     variables.Push( machine, new Dictionary<string, string> { ["machine"] = machine } );
 

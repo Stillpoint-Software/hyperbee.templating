@@ -1,13 +1,13 @@
 # Hyperbee.Templating
 
-> Renders text templates in .NET with layered variables, C# expressions, conditions, loops, inline definitions, and user-defined methods. Use it to generate configuration files per environment, per-machine deployment settings, SQL, scripts, source code and messages. MIT licensed. Targets net11.0, net10.0, and netstandard2.1.
+> Renders text templates in .NET with layered variables, rich expressions, conditions, loops, inline definitions, and user-defined methods. Use it to generate configuration files per environment, per-machine deployment settings, SQL, scripts, source code and messages. MIT licensed. Targets net11.0, net10.0, and netstandard2.1.
 
 - Install: `dotnet add package Hyperbee.Templating`
 - Namespaces: `Hyperbee.Templating.Text` for `Template`, and `Hyperbee.Templating.Configure` for `TemplateOptions`.
 - Render: `Template.Render( "hello {{name}}.", new TemplateOptions().AddVariable( "name", "me" ) )`. Other overloads read and write files, readers, and writers.
 - Variables are strings. Get another type in an expression with `x.count<int>`.
 - A variable's value can contain tokens. They are resolved when the value is used, so `connection = "Server={{host}}"` follows any change to `host`.
-- An expression is a lambda: `{{x => x.name.ToUpper()}}`. `{{name.ToUpper()}}` is not valid.
+- An expression is a lambda in C# syntax (or XS, with `Hyperbee.Templating.Provider.XS`): `{{x => x.name.ToUpper()}}`. `{{name.ToUpper()}}` is not valid.
 - Conditions: `{{if name}}...{{else}}...{{/if}}`, `{{if !name}}`, or `{{if x => x.count<int> > 1}}`. The values `false`, `no`, `off`, `0`, empty, and missing count as false. There is no `else if`; nest an `if` in the `else`.
 - Loops: `{{while x => x.i<int> < 3}}...{{/while}}` and `{{each item:x => x.list.Split( "," )}}{{item}}{{/each}}`. An `each` expression returns a collection of strings.
 - Inline definitions: `{{name:"value"}}` or `{{name:{{x => x.other.ToUpper()}}}}`. They write to the variables that were passed in.
@@ -15,7 +15,7 @@
 - A missing token is written as `{{Error (1):name}}`. Use `SetIgnoreMissingTokens( true )` or `SetTokenHandler` to change that.
 - Other delimiters: `SetTokenStyle( TokenStyle.PoundBrace )` for `#{name}`, `DollarBrace` for `${name}`, and `SingleBrace` for `{name}`.
 - Names contain letters, digits and `_`. For names such as `Database.Host`, call `SetValidator`, and read them in expressions with `x["Database.Host"]`.
-- Expressions run C# code and values are not encoded. Render only trusted templates and values.
+- By default, an expression can do anything the application can, including reading files and environment variables. `AddMethod` and the XS provider are not a sandbox. Values are not encoded, and tokens inside values are rendered.
 
 ## Common tasks
 
@@ -25,3 +25,6 @@
 - Fetch a secret: in the token handler, when `args.UnknownToken` is true, set `args.Value` and set `args.Action = TokenAction.Replace`.
 - Default value: `{{x => x.TryGetValue( "port", out var port ) ? port : "5432"}}`.
 - Escape for JSON or HTML: register a method that calls `JsonEncodedText.Encode` or `WebUtility.HtmlEncode`.
+- Use services from dependency injection: build `TemplateOptions` in one class, and pass service methods to `AddMethod`. There is no built-in registration. Create new options for each render.
+- Restrict templates: set an `ITokenExpressionProvider` that throws for expressions that are not on an approved list, or for all of them. Then only variables, `{{if name}}`, `{{while name}}` and inline values work. There is no limit on time, so render untrusted templates in a separate process.
+- User input as a value: refuse text that contains `{` (two values can be joined into a `{{`), then escape it for the output format.

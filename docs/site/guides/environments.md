@@ -8,7 +8,7 @@ nav_order: 1
 
 # Configuration for each environment
 
-Keep one template for a file, and only the differences for each environment.
+Compare your development and production config files. How many lines differ on purpose, and how many because somebody forgot one? With one template, the only differences are the ones you wrote down.
 
 This guide uses [scopes](../concepts/scopes.html), so it needs two packages:
 
@@ -49,16 +49,17 @@ var environments = new Dictionary<string, Dictionary<string, string>>
 
 foreach ( var (name, values) in environments )
 {
-    var variables = new LinkedDictionary<string, string>( StringComparer.OrdinalIgnoreCase );
+    var variables = new LinkedDictionary<string, string>();
     variables.Push( "defaults", defaults );
     variables.Push( name, values );
     variables["env"] = name;
 
-    Template.Render( "appsettings.template.json", $"appsettings.{name}.json", new TemplateOptions( variables ) );
+    Template.Render( "appsettings.template.json", $"appsettings.{name}.json",
+        new TemplateOptions( variables ) );
 }
 ```
 
-The production file:
+Three files, and one place to change them. The production file:
 
 ```json title="appsettings.prod.json"
 {
@@ -69,7 +70,7 @@ The production file:
 }
 ```
 
-And the one for development, which defines nothing of its own:
+Development defines nothing of its own, so it is all defaults:
 
 ```json title="appsettings.dev.json"
 {
@@ -80,7 +81,7 @@ And the one for development, which defines nothing of its own:
 }
 ```
 
-If a value can contain a quote or a backslash, [escape it for JSON](../concepts/trust.html#escape-for-the-format-you-write).
+If a value can contain a quote or a backslash, [escape it for JSON](../security/text.html#escape-for-the-format).
 
 ## Render a folder of templates
 

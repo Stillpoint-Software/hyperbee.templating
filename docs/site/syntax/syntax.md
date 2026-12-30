@@ -3,7 +3,7 @@ layout: default
 title: Reference
 description: "Reference for Hyperbee.Templating: syntax, options, tokens, methods, the token handler, errors, and examples of every feature."
 has_children: true
-nav_order: 4
+nav_order: 5
 ---
 
 # Reference

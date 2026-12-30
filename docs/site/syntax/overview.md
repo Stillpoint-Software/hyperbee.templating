@@ -11,7 +11,7 @@ nav_order: 1
 | Write | To |
 |-------|----|
 | `{{name}}` | Write the value of a variable. |
-| `{{x => x.name.ToUpper()}}` | Write the result of a C# expression. |
+| `{{x => x.name.ToUpper()}}` | Write the result of an expression. |
 | `{{if name}} ... {{/if}}` | Write a block when a variable is [true](tokens.html#truthy-tokens). |
 | `{{if !name}} ... {{/if}}` | Write a block when it is false. |
 | `{{if x => x.count<int> > 1}} ... {{else}} ... {{/if}}` | Choose between two blocks with an expression. |
@@ -29,13 +29,13 @@ The delimiters `{{` and `}}` can be [changed](tokens.html#token-delimiters). Spa
 
 ## Expression token
 
-`{{ x => expression }}` is a C# lambda. Its parameter holds the variables and methods, and can have any name. See [Expressions](../concepts/expressions.html).
+`{{ x => expression }}` is a lambda in C# syntax. Its parameter holds the variables and methods, and can have any name. See [Expressions](../concepts/expressions.html).
 
 ## If
 
 `{{ if condition }} ... {{ else }} ... {{ /if }}`
 
-The condition is a variable or an expression. `{{else}}` is optional. Put `!` before a variable to reverse it. In an expression, use C#'s own `!`.
+The condition is a variable or an expression. `{{else}}` is optional. Put `!` before a variable to reverse it. Inside an expression, `!` works as it does in C#.
 
 For a choice between more than two blocks, put another `if` inside the `else`. Nothing inside a block that isn't written is evaluated.
 

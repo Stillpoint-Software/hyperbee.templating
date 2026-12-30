@@ -3,12 +3,14 @@ layout: default
 title: SQL from embedded resources
 description: "Keep SQL in .sql files embedded in your .NET assembly, and use template conditions for optional filters, sorting and table names."
 parent: Guides
-nav_order: 5
+nav_order: 6
 ---
 
 # SQL from embedded resources
 
-SQL is easier to read, edit and review in a `.sql` file than in a string. Embed the files in your assembly, and use template tokens for the parts that change: an optional filter, a sort order, a schema name.
+You can't review a query that only exists while the program runs. Built from string fragments, it has no colors, no formatting, and a missing space somewhere in the middle.
+
+Put it in a `.sql` file. Your editor understands it, your reviewer can read it, and tokens handle the parts that change: an optional filter, a sort order, a schema name.
 
 This guide uses [Hyperbee.Resources](https://stillpoint-software.github.io/hyperbee.resources/), which is installed with Hyperbee.Templating.
 

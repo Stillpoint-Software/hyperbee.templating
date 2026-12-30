@@ -3,12 +3,12 @@ layout: default
 title: Secrets
 description: "Fill passwords and API keys into .NET templates from a vault at render time, fetch only the ones used, and mask them in deployment logs."
 parent: Guides
-nav_order: 3
+nav_order: 4
 ---
 
 # Secrets
 
-Passwords don't belong in variables files. Fetch each one from your vault at the moment a template needs it.
+A password in a variables file ends up in the repository, in the backup, and on somebody's laptop. Keep it in your vault, and fetch it at the moment a template needs it.
 
 ## Fetch secrets as they are used
 
@@ -96,6 +96,7 @@ user=orders password=****
 
 You can also render the same template twice: once with the vault for the file, and once with a handler that always supplies `****` for the log.
 
-## Passwords with braces
+## Next
 
-A value is rendered like the rest of the template, so a password that contains `{{` would be read as a token. Choose a [token style](../syntax/tokens.html#token-delimiters) whose opening delimiter your passwords can't contain.
+- If other people write the templates, supply only [secrets that they may read](../security/security.html#best-practices).
+- A password that contains `{{` would be read as a token. [Choose another token style](../security/text.html#passwords-with-braces).

@@ -1,96 +1,106 @@
 ---
 layout: default
 title: Getting started
-description: "Install Hyperbee.Templating, render your first template in .NET from a string, a file or a stream, and see what templates can do."
+description: "Install Hyperbee.Templating and build a config file template in .NET that changes for production, in five minutes."
 nav_order: 1
 ---
 
 # Getting started
 
-Hyperbee.Templating fills in text. You write a template with tokens in it, supply variables, and get the finished text back.
+In the next five minutes you will turn a config file into a template, make it think a little, and then change it for production without touching it.
 
-## Install
+## 1. Install
 
 ```bash
 dotnet add package Hyperbee.Templating
+dotnet add package Hyperbee.Collections
 ```
 
-It runs on .NET 8 and later.
+The first package renders templates. The second one is for step 4, where it adds the layers.
 
-## Render a template
+## 2. Fill in a value
 
 ```csharp
 using Hyperbee.Templating.Configure;
 using Hyperbee.Templating.Text;
 
 var options = new TemplateOptions()
-    .AddVariable( "name", "Ada" )
-    .AddVariable( "vip", "yes" )
-    .AddVariable( "count", "2" );
+    .AddVariable( "host", "localhost" );
 
-var template = "Hello {{name}}. {{if vip}}Welcome back! {{/if}}You have {{x => x.count<int> + 1}} messages.";
-
-var result = Template.Render( template, options );
-
-Console.WriteLine( result );
+Console.WriteLine( Template.Render( "database = {{host}}/orders", options ) );
 ```
 
 ```text
-Hello Ada. Welcome back! You have 3 messages.
+database = localhost/orders
 ```
 
-This template uses the three things you will use most:
+`{{host}}` is a token. It is replaced with the variable of that name. The examples from here on leave out the two `using` lines.
 
-- **A variable.** `{{name}}` is replaced with its value.
-- **A condition.** The text between `{{if vip}}` and `{{/if}}` is written only when `vip` is true.
-- **An expression.** `{{x => x.count<int> + 1}}` is C#. Variables are text, and `<int>` reads one as a number.
+## 3. Let the template decide
 
-The examples on the other pages leave out the two `using` lines.
+A real config file has rules: twice as many workers as cores, and less logging in production. Put them in the template, where people can see them:
 
-## Let variables use other variables
+```ini title="orders.template.conf"
+database = {{host}}/orders
+workers  = {{x => x.cores<int> * 2}}
+logging  = {{if production}}warning{{else}}debug{{/if}}
+```
 
-A value can contain tokens. They are filled in when the value is used, so you define a value once and build others from it.
+- `{{x => x.cores<int> * 2}}` is an **expression**. Variables are text, and `<int>` reads one as a number.
+- `{{if production}}` is a **condition**. It is false here, because nobody has set `production`.
 
 ```csharp
 var options = new TemplateOptions()
-    .AddVariable( "host", "db.internal" )
-    .AddVariable( "database", "orders" )
-    .AddVariable( "connection", "Server={{host}};Database={{database}}" );
+    .AddVariable( "host", "localhost" )
+    .AddVariable( "cores", "2" );
 
-Console.WriteLine( Template.Render( "{{connection}}", options ) );
+Template.Render( "orders.template.conf", "orders.dev.conf", options );
 ```
 
-```text
-Server=db.internal;Database=orders
+```ini title="orders.dev.conf"
+database = localhost/orders
+workers  = 4
+logging  = debug
 ```
 
-This is what makes [scopes](concepts/scopes.html) useful: change `host` for one environment, and every value built from it follows.
+This time `Render` was given two file names. It also works with a `TextReader` and a `TextWriter`, and it reads large files a piece at a time.
 
-## Render files and streams
+## 4. Go to production
 
-`Template.Render` reads from a string, a file, or a `TextReader`. It writes to a string, a file, or a `TextWriter`.
-
-```text title="welcome.template.txt"
-Welcome to {{city}}, {{name}}.
-```
+Here is the part that saves you work. Keep the values you have, and put a second layer on top that says only what is different:
 
 ```csharp
-var options = new TemplateOptions()
-    .AddVariable( "city", "London" )
-    .AddVariable( "name", "Ada" );
+using Hyperbee.Collections;
 
-Template.Render( "welcome.template.txt", "welcome.txt", options );
+var variables = new LinkedDictionary<string, string>();
+
+variables.Push( "defaults", new Dictionary<string, string>
+{
+    ["host"] = "localhost",
+    ["cores"] = "2"
+} );
+
+variables.Push( "production", new Dictionary<string, string>
+{
+    ["host"] = "db.internal",
+    ["cores"] = "16",
+    ["production"] = "yes"
+} );
+
+Template.Render( "orders.template.conf", "orders.prod.conf",
+    new TemplateOptions( variables ) );
 ```
 
-```text title="welcome.txt"
-Welcome to London, Ada.
+```ini title="orders.prod.conf"
+database = db.internal/orders
+workers  = 32
+logging  = warning
 ```
 
-Files and streams are read a piece at a time, so a large template is not loaded into memory first.
+The template did not change. Add a third layer for one unusual server, and it still won't.
 
-## Where to go next
+## Where to next
 
-- [Scopes and overrides](concepts/scopes.html): one set of templates for every environment and machine.
-- [Expressions](concepts/expressions.html): C# inside a template, and your own methods.
-- [Guides](guides/guides.html): complete solutions for configuration, deployment, secrets, SQL and code generation.
-- [Syntax](syntax/overview.html): every statement on one page.
+- **You have a job to do.** Go to the [guides](guides/guides.html) and copy the one that is closest.
+- **You want to know how it works.** [How it works](concepts/concepts.html) is four short pages, in order.
+- **You need the exact syntax.** It is [all on one page](syntax/overview.html).

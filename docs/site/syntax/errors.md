@@ -40,7 +40,7 @@ Missing end if, end while, or end each. (token 1)
 | `Error (1):name` in the output | The variable `name` has no value. |
 | `The given key 'name' was not present in the dictionary.` | An expression reads a variable that doesn't exist. Use `x.TryGetValue`. |
 | `Method 'Name' not found.` | The method isn't registered, or the value has no such method. |
-| `Compilation failed: ...` | The expression isn't valid C#. The rest is the compiler's message. |
+| `Compilation failed: ...` | The expression has a syntax or type error. The rest is the compiler's message. |
 | `Missing right token delimiter.` | A token isn't closed. Look for an unclosed quote inside it. |
 | `Missing end if, end while, or end each.` | A block isn't closed. |
 | ``Invalid `/if` without matching `if`.`` | A block ends that didn't start, or blocks overlap. The same goes for the other statements. |

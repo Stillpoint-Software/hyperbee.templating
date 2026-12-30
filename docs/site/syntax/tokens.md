@@ -12,7 +12,7 @@ This page covers which values count as true, and how to change the delimiters ar
 
 ## Truthy Tokens
 
-When a variable token is used as a condition, its value counts as `true` or `false` according to the following rules. 
+When a variable token is used as a condition, its value counts as `true` or `false` according to the following rules.
 
 - **Falsy Values**: The following values are considered falsy:
    - If the identifier does not exist

@@ -1,89 +1,93 @@
 ---
 layout: default
 title: Expressions
-description: "Use C# in text templates: typed variables, LINQ, switch, string formatting, your own methods, and how expressions are compiled and cached."
-parent: Concepts
+description: "Rich expressions in .NET text templates: calculate, choose, query lists, format values and call your own methods, with typed variables."
+parent: How it works
 nav_order: 3
 ---
 
 # Expressions
 
-An expression is a C# lambda. If you can write it in C#, you can use it in a template, so there is no second language to learn.
+**The question:** what if the answer has to be worked out?
+
+Some values can't be looked up. The worker count depends on the cores. The size depends on the cores as well. The peers of a server are all the servers except itself. An expression works them out in the template, next to the text that needs them:
+
+```ini title="cluster.template.conf"
+name    = {{x => x.service.ToUpper()}}
+workers = {{x => Math.Min( x.cores<int> * 2, 32 )}}
+size    = {{x => x.cores<int> switch { < 4 => "S", < 16 => "M", _ => "L" } }}
+peers   = {{x => string.Join( " ", x.servers.Split( ',' ).Where( s => s != x.me ) )}}
+```
 
 ```csharp
 var options = new TemplateOptions()
-    .AddVariable( "name", "orders" )
-    .AddVariable( "cpu", "0.5" )
-    .AddVariable( "replicas", "4" );
+    .AddVariable( "service", "orders" )
+    .AddVariable( "cores", "24" )
+    .AddVariable( "me", "web2" )
+    .AddVariable( "servers", "web1,web2,web3" );
 
-var template =
-    """
-    name: {{x => x.name.ToUpper()}}
-    total cpu: {{x => x.cpu<double> * x.replicas<int>}}
-    size: {{x => x.replicas<int> switch { < 2 => "small", < 5 => "medium", _ => "large" } }}
-    """;
-
-Console.WriteLine( Template.Render( template, options ) );
+Template.Render( "cluster.template.conf", "cluster.conf", options );
 ```
 
-```text
-name: ORDERS
-total cpu: 2
-size: medium
+```ini title="cluster.conf"
+name    = ORDERS
+workers = 32
+size    = L
+peers   = web1 web3
 ```
 
-## Read variables
+## Read an expression
 
-The lambda's parameter holds the variables:
+Everything before `=>` names the variables, usually `x`. Everything after it is the answer.
 
 | Write | To get |
 |-------|--------|
-| `x.name` | The value as text. |
-| `x.count<int>` | The value converted to a type, such as `int`, `double`, `bool` or `DateTime`. |
-| `x["name"]` | The value of a name that is not a C# identifier, such as `x["server[0]"]`. |
-| `x.ContainsKey( "name" )` | Whether the variable exists. |
-| `x.TryGetValue( "name", out var value )` | The value, if it exists. |
+| `x.name` | The value, as text. |
+| `x.cores<int>` | The value as a number. It also works with `bool`, `double`, `DateTime` and others. |
+| `x["Database.Host"]` | A value whose name has other characters in it. |
+| `x.TryGetValue( "name", out var value )` | The value, if there is one. |
+| `x.Price( x.plan )` | The result of [your own method](#bring-your-own-code). |
 
-Numbers and dates are read and written in the invariant culture, except that `x.count<double>` reads with the current culture. Set `CultureInfo.CurrentCulture` when your values contain decimal points and your program can run under another culture.
+If you know .NET, you already know the rest. Expressions use C# syntax, with LINQ, string interpolation, `switch` and regular expressions. If you want a lighter engine, you can [switch to XS](../syntax/configuration.html#xs-expressions).
 
-## Use expressions in statements
+## Make decisions
 
-Conditions and loops take expressions too:
+`if`, `each` and `while` take expressions too, so a condition can say what it means:
 
 ```csharp
 var options = new TemplateOptions()
     .AddVariable( "environment", "production" )
-    .AddVariable( "replicas", "3" )
-    .AddVariable( "ports", "80,443,8080" );
+    .AddVariable( "replicas", "3" );
 
 var template =
     """
-    {{if x => x.environment == "production" && x.replicas<int> > 1}}high availability{{else}}single node{{/if}}
-    open:{{each port:x => x.ports.Split( ',' ).Where( p => p.Length < 4 )}} {{port}}{{/each}}
+    {{if x => x.environment == "production" && x.replicas<int> < 2}}
+    WARNING: production has no spare replica.
+    {{else}}Replicas look fine.{{/if}}
     """;
 
 Console.WriteLine( Template.Render( template, options ) );
 ```
 
 ```text
-high availability
-open: 80 443
+Replicas look fine.
 ```
 
-An `each` expression returns a collection of strings. Call `ToString()` on items of other types.
+An `each` expression returns a collection of strings, so call `ToString()` on items of other types.
 
-## Write several statements
+## Take more than one step
 
-Use a block body when one line is not enough:
+When one line gets hard to read, use a block:
 
 ```csharp
-var options = new TemplateOptions().AddVariable( "path", "/srv/orders/config/app.json" );
+var options = new TemplateOptions()
+    .AddVariable( "path", "/srv/orders/config/app.json" );
 
 var template =
     """
     {{x => {
         var parts = x.path.Split( '/' );
-        return $"{parts.Length - 1} levels, file {parts[^1]}";
+        return $"{parts[^1]} is {parts.Length - 1} levels deep";
     } }}
     """;
 
@@ -91,39 +95,37 @@ Console.WriteLine( Template.Render( template, options ) );
 ```
 
 ```text
-4 levels, file app.json
+app.json is 4 levels deep
 ```
 
-With the default delimiters, put a space between the last brace of your C# and the token's closing `}}`. The `switch` in the first example does the same.
+Leave a space between your last `}` and the closing `}}`. Otherwise the token ends too early.
 
-## Add your own methods
+## Bring your own code
 
-A method makes any .NET code available to templates. Use it for formatting rules, lookups, and types that expressions can't reach by themselves.
+This is where a template stops being a text file and starts being part of your application. Register a method, and templates can use your price list, your naming rules or your services:
 
 ```csharp
 var prices = new Dictionary<string, decimal> { ["small"] = 9.5m, ["large"] = 24m };
 
 var options = new TemplateOptions()
     .AddVariable( "plan", "large" )
-    .AddMethod( "Price" ).Expression<string, decimal>( plan => prices[plan] );
+    .AddMethod( "Price" ).Expression<string, string>( plan => $"${prices[plan]:0.00}" );
 
-var template = """{{x => x.plan}} costs {{x => ((decimal) x.Price( x.plan )).ToString( "0.00" )}}""";
+var template = "The {{plan}} plan is {{x => x.Price( x.plan )}} a month.";
 
 Console.WriteLine( Template.Render( template, options ) );
 ```
 
 ```text
-large costs 24.00
+The large plan is $24.00 a month.
 ```
 
-A method can have up to nine parameters. It returns `object`, so cast the result when you go on to use it as another type. A name you register takes the place of a dictionary method with the same name.
+A method is also the way to use types that expressions don't know, such as `System.Text.Json` or your own classes. See [Methods](../syntax/methods.html), and [use your services](../guides/dependency-injection.html) from a container.
 
-Expressions can use the types in `System`, `System.Collections`, `System.Collections.Generic`, `System.Globalization`, `System.Linq`, `System.Text` and `System.Text.RegularExpressions`. For anything else, such as `System.Text.Json` or your own types, add a method.
+## Know before you rely on it
 
-## Compilation and speed
-
-An expression is compiled to a delegate the first time it is used. The delegate is kept for the life of the process and shared by every render, so later renders only call it.
-
-To keep the number of compiled expressions small, put changing data in variables. `{{x => x.count<int> + 1}}` is compiled once, whatever `count` is.
-
-The first expression in a process also loads the C# compiler. If that matters to you, render a small template at startup, or use [XS expressions](../syntax/configuration.html#xs-expressions), which don't use the C# compiler.
+- **The first use is slow, and the rest are fast.** An expression is compiled once, and then kept for the life of the process. The very first one also loads the compiler, so render something small at startup if that matters.
+- **Put changing data in variables.** `{{x => x.count<int> + 1}}` is compiled once, whatever the count is.
+- **An expression sees a value before its tokens are filled in.** If `url` is `https://{{host}}`, then `x.url` is that text.
+- **`x.price<double>` uses the current culture.** Set `CultureInfo.CurrentCulture` if values with a decimal point may be read on a computer that uses commas.
+- **Expressions run with your application's permissions.** [Security](../security/security.html) explains how to limit them.

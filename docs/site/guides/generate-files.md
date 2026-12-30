@@ -3,12 +3,12 @@ layout: default
 title: Generate scripts and code
 description: "Generate C# classes, shell scripts and other source files in .NET from a text template, with loops, lookups and control over blank lines."
 parent: Guides
-nav_order: 6
+nav_order: 7
 ---
 
 # Generate scripts and code
 
-Code generators, project scaffolding and installers all turn a small model into text files. A template keeps the shape of the file visible, and your own methods supply the details.
+Some code is only typing: a class for each table, a script for each service, a project file for each customer. Describe the pattern once, and let a small model fill it in. The template still looks like the file it produces, so you can read it.
 
 ## Generate a class
 

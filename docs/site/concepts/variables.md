@@ -1,18 +1,66 @@
 ---
 layout: default
 title: Variables
-description: "Define template variables, build values from other variables, set values inside a template, and use dotted names in Hyperbee.Templating."
-parent: Concepts
+description: "Build template values from other values in .NET, so each fact is written once. Set values inside a template, and use dotted names."
+parent: How it works
 nav_order: 1
 ---
 
 # Variables
 
-A variable is a name and a text value. Names are not case-sensitive.
+**The question:** how do I stop writing the same host name in nine places?
 
-## Supply variables
+The host name of your database is in the connection string, the health check, the backup script and the dashboard link. When it changes, you find eight of them.
 
-Add them one at a time, from a dictionary, or from the properties of an object:
+So write it once, and build the rest from it:
+
+```csharp
+var options = new TemplateOptions()
+    .AddVariable( "host", "db.internal" )
+    .AddVariable( "connection", "Server={{host}};Database=orders" )
+    .AddVariable( "health", "https://{{host}}/health" )
+    .AddVariable( "backup", "dump --from {{host}} --to {{host}}.bak" );
+
+foreach ( var name in new[] { "connection", "health", "backup" } )
+    Console.WriteLine( Template.Resolve( name, options ) );
+```
+
+```text
+Server=db.internal;Database=orders
+https://db.internal/health
+dump --from db.internal --to db.internal.bak
+```
+
+`Template.Resolve` gives you one finished value, without a template.
+
+## Values are worked out late
+
+The order in which you add variables does not matter. `connection` can use `host` before `host` exists, because nothing is looked up until a token is written.
+
+A value can hold anything that a template can, including conditions and expressions. This one leaves out the port when there is none:
+
+```csharp
+var options = new TemplateOptions()
+    .AddVariable( "url", "https://{{host}}{{if port}}:{{port}}{{/if}}/orders" )
+    .AddVariable( "host", "api.internal" );
+
+Console.WriteLine( Template.Render( "{{url}}", options ) );
+
+options.AddVariable( "port", "8443" );
+
+Console.WriteLine( Template.Render( "{{url}}", options ) );
+```
+
+```text
+https://api.internal/orders
+https://api.internal:8443/orders
+```
+
+What if two values refer to each other? The library stops at 20 levels and throws a `TemplateException`, so you get an error and not a program that hangs. `SetMaxTokenDepth` changes the limit.
+
+## Where values come from
+
+Add them one at a time, from a dictionary, or from an object:
 
 ```csharp
 var options = new TemplateOptions()
@@ -20,80 +68,45 @@ var options = new TemplateOptions()
     .AddVariables( new Dictionary<string, string> { ["tier"] = "gold" } )
     .AddVariables( new { Service = "orders", Replicas = 3 } );
 
-var result = Template.Render( "{{service}} in {{region}}: {{replicas}} replicas, {{tier}}", options );
+var template = "{{service}} in {{region}}: {{replicas}} replicas, {{tier}}";
 
-Console.WriteLine( result );
+Console.WriteLine( Template.Render( template, options ) );
 ```
 
 ```text
 orders in west: 3 replicas, gold
 ```
 
-An object adds its public properties and fields that are strings, numbers, characters or booleans. Convert other types, such as `decimal` and `DateTime`, to text yourself.
+From an object, you get the public properties and fields that are strings, numbers, characters or booleans. Turn other types, such as `decimal` and `DateTime`, into text yourself.
 
-You can also pass your own `IDictionary<string, string>` to `new TemplateOptions( variables )`. The template then reads that dictionary directly, which is how [scopes](scopes.html) work. Give it `StringComparer.OrdinalIgnoreCase` to keep names case-insensitive.
-
-## Build values from other values
-
-A value can contain tokens, including conditions and expressions. They are resolved when the value is used, not when it is added, so the order does not matter.
-
-```csharp
-var options = new TemplateOptions()
-    .AddVariable( "url", "{{scheme}}://{{host}}{{if port}}:{{port}}{{/if}}/{{x => x.service.ToLower()}}" )
-    .AddVariable( "scheme", "https" )
-    .AddVariable( "host", "api.internal" )
-    .AddVariable( "port", "8443" )
-    .AddVariable( "service", "Orders" );
-
-Console.WriteLine( Template.Render( "{{url}}", options ) );
-```
-
-```text
-https://api.internal:8443/orders
-```
-
-`Template.Resolve` gives you one resolved value without a template:
-
-```csharp
-var options = new TemplateOptions()
-    .AddVariable( "folder", "/srv/{{service}}" )
-    .AddVariable( "service", "orders" );
-
-Console.WriteLine( Template.Resolve( "folder", options ) );
-```
-
-```text
-/srv/orders
-```
-
-Values can be nested 20 levels deep. A value that refers to itself reaches that limit and throws a `TemplateException`, so a loop between variables is found and not followed forever. Change the limit with `SetMaxTokenDepth`.
-
-An expression sees the text of a variable as it was added. `x.url` in the first example is the text with its tokens, not the finished address.
+You can also hand over a dictionary of your own with `new TemplateOptions( variables )`. The template then reads that dictionary directly, which the next page puts to use.
 
 ## Set a value inside a template
+
+Sometimes a value only matters to one file. Define it there:
 
 ```csharp
 var template =
     """
-    {{version:"2.4.1"}}{{image:{{x => $"registry.internal/orders:{x.version}"}}}}image: {{image}}
-    previous tag: {{version}}
+    {{version:"2.4.1"}}image = registry.internal/orders:{{version}}
+    label = orders {{version}}
     """;
 
 Console.WriteLine( Template.Render( template, new TemplateOptions() ) );
 ```
 
 ```text
-image: registry.internal/orders:2.4.1
-previous tag: 2.4.1
+image = registry.internal/orders:2.4.1
+label = orders 2.4.1
 ```
 
-The value is written to the variables you passed in, so it is still there after the render. Push a [scope](scopes.html#keep-a-render-from-changing-your-variables) first when you want to throw it away.
+The definition writes nothing itself. It does set the variable in the dictionary that you passed in, where it stays after the render. A [scope](scopes.html#throw-changes-away) can catch it.
 
 ## Names
 
-A name starts with a letter and contains letters, digits and underscores. It can end with an index, such as `server[0]`.
+A name starts with a letter and contains letters, digits and underscores. It can end with an index, such as `server[0]`. In your options, names are not case-sensitive. If you pass your own dictionary, it decides, so create it with `StringComparer.OrdinalIgnoreCase` to get the same behavior.
 
-To use other names, such as `Database.Host`, supply your own rule. In an expression, read such a name with an indexer:
+Do your settings have names like `Database.Host`? Supply your own rule, and read such a name in an expression with an indexer:
 
 ```csharp
 var variables = new Dictionary<string, string>
@@ -114,4 +127,6 @@ Console.WriteLine( Template.Render( template, options ) );
 db.internal:5432
 ```
 
-A name cannot contain a colon, because `{{name:value}}` sets a value.
+A colon can't be part of a name, because `{{name:"value"}}` sets a value.
+
+**Next:** every fact is now in one place. [Scopes](scopes.html) let production have different facts.

@@ -1,6 +1,6 @@
 # Hyperbee.Templating
 
-`Hyperbee.Templating` renders text templates in .NET. Templates can use variables, C# expressions, conditions, loops, and your own methods. Variables can refer to each other and come in layers, so one set of templates can produce the right configuration files, scripts, SQL or messages for every environment and machine.
+`Hyperbee.Templating` renders text templates in .NET. Templates can use variables, rich expressions, conditions, loops, and your own methods. Variables can refer to each other and come in layers, so one set of templates can produce the right configuration files, scripts, SQL or messages for every environment and machine.
 
 ```
 dotnet add package Hyperbee.Templating
@@ -30,21 +30,23 @@ Targets `net11.0`, `net10.0`, and `netstandard2.1`. MIT licensed. [Read the docu
 ## What it does well
 
 - **[Layered variables](https://stillpoint-software.github.io/hyperbee.templating/concepts/scopes.html).** Stack defaults, environment, role and machine, and write down only the differences.
-- **[Real C# in expressions](https://stillpoint-software.github.io/hyperbee.templating/concepts/expressions.html).** Use LINQ, `switch` and typed values. There is no second language to learn.
-- **[Your own methods](https://stillpoint-software.github.io/hyperbee.templating/syntax/methods.html).** Any .NET code is available to a template.
+- **[Rich expressions](https://stillpoint-software.github.io/hyperbee.templating/concepts/expressions.html).** Calculate, choose, search lists and format values, with typed variables.
+- **[Your own methods](https://stillpoint-software.github.io/hyperbee.templating/guides/dependency-injection.html).** Templates can call your services, and you decide which ones.
 - **[A say in every value](https://stillpoint-software.github.io/hyperbee.templating/syntax/token-handler.html).** Fetch secrets, stop on missing values, or mask output.
 - **Files and streams.** Templates of any size are rendered as they are read.
 
-Templates can run C#, so render only the ones you trust. Values are written without encoding; [add a method](https://stillpoint-software.github.io/hyperbee.templating/concepts/trust.html) to escape them for HTML, JSON or another format.
+By default, an expression can do anything your application can, and values are written without encoding. [Security](https://stillpoint-software.github.io/hyperbee.templating/security/security.html) shows how to limit expressions, handle text from other people, and escape output.
 
 ## Guides
 
 - [Configuration for each environment](https://stillpoint-software.github.io/hyperbee.templating/guides/environments.html)
 - [Deploy to many machines](https://stillpoint-software.github.io/hyperbee.templating/guides/many-machines.html)
+- [Emails and messages](https://stillpoint-software.github.io/hyperbee.templating/guides/messages.html)
 - [Secrets](https://stillpoint-software.github.io/hyperbee.templating/guides/secrets.html)
 - [Missing values](https://stillpoint-software.github.io/hyperbee.templating/guides/missing-values.html)
 - [SQL from embedded resources](https://stillpoint-software.github.io/hyperbee.templating/guides/sql.html)
 - [Generate scripts and code](https://stillpoint-software.github.io/hyperbee.templating/guides/generate-files.html)
+- [Use your services](https://stillpoint-software.github.io/hyperbee.templating/guides/dependency-injection.html), with dependency injection
 
 ## Packages
 

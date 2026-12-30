@@ -3,12 +3,14 @@ layout: default
 title: Missing values
 description: "Find undefined variables in .NET templates: fail the render, list every missing name at once, supply defaults, or leave tokens out."
 parent: Guides
-nav_order: 4
+nav_order: 5
 ---
 
 # Missing values
 
-By default, a missing variable is easy to see but does not stop the render. You decide whether it should.
+The worst missing value is the one nobody notices: the deployment is green, and the service connects to nothing.
+
+This library doesn't hide a missing variable. It writes an error where the value should be:
 
 ```csharp
 Console.WriteLine( Template.Render( "server={{host}}", new TemplateOptions() ) );
@@ -17,6 +19,8 @@ Console.WriteLine( Template.Render( "server={{host}}", new TemplateOptions() ) )
 ```text
 server={{Error (1):host}}
 ```
+
+That is easy to see in a file, but it doesn't stop anything. The next two sections do.
 
 The number counts the tokens that were processed, so you can tell which one it is.
 

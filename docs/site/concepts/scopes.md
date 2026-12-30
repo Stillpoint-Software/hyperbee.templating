@@ -1,90 +1,118 @@
 ---
 layout: default
-title: Scopes and overrides
-description: "Layer template variables in .NET: define defaults once, override them per environment, role or machine, and see which scope a value came from."
-parent: Concepts
+title: Scopes
+description: "Layer template variables in .NET: write defaults once, override them per environment, role or machine, and see which layer a value came from."
+parent: How it works
 nav_order: 2
 ---
 
-# Scopes and overrides
+# Scopes
 
-Deployment settings are mostly the same everywhere, with a few differences for each environment, role or machine. Scopes let you write down only the differences.
+**The question:** how do I change one fact for production only?
 
-A scope is a layer of variables. The top layer wins, and anything it does not define comes from the layers below. Because values are resolved when they are used, a value defined at the bottom picks up overrides made at the top.
-
-```text
-top      machine       port = 6000
-         production    env = prod    host = db.prod.internal
-bottom   defaults      env = dev     host = localhost     port = 5432
-                       connection = Server={{host}};Port={{port}};Database=orders_{{env}}
-```
-
-## Layer your variables
-
-`LinkedDictionary` from [Hyperbee.Collections](https://stillpoint-software.github.io/hyperbee.collections/) is a dictionary made of layers. Pass one to `TemplateOptions`:
-
-```bash
-dotnet add package Hyperbee.Collections
-```
+Copying the settings works, until the copies drift apart. A scope is a layer of variables on top of the others. It holds only what is different, and the highest layer that has a value wins.
 
 ```csharp
 using Hyperbee.Collections;
 
-var variables = new LinkedDictionary<string, string>( StringComparer.OrdinalIgnoreCase );
+var variables = new LinkedDictionary<string, string>();
 
 variables.Push( "defaults", new Dictionary<string, string>
 {
     ["env"] = "dev",
     ["host"] = "localhost",
     ["port"] = "5432",
-    ["connection"] = "Server={{host}};Port={{port}};Database=orders_{{env}}"
+    ["database"] = "{{host}}:{{port}}/orders_{{env}}"
 } );
 
 var options = new TemplateOptions( variables );
 
-Console.WriteLine( Template.Render( "{{connection}}", options ) );
+Console.WriteLine( Template.Render( "{{database}}", options ) );
 
 variables.Push( "production", new Dictionary<string, string>
 {
     ["env"] = "prod",
-    ["host"] = "db.prod.internal"
+    ["host"] = "db.internal"
 } );
 
-variables.Push( "machine", new Dictionary<string, string> { ["port"] = "6000" } );
+Console.WriteLine( Template.Render( "{{database}}", options ) );
 
-Console.WriteLine( Template.Render( "{{connection}}", options ) );
+variables.Push( "web2", new Dictionary<string, string> { ["port"] = "6000" } );
+
+Console.WriteLine( Template.Render( "{{database}}", options ) );
 ```
 
 ```text
-Server=localhost;Port=5432;Database=orders_dev
-Server=db.prod.internal;Port=6000;Database=orders_prod
+localhost:5432/orders_dev
+db.internal:5432/orders_prod
+db.internal:6000/orders_prod
 ```
 
-`connection` is written once. Neither `production` nor `machine` mentions it, and both change it.
+Look at what is missing. Neither `production` nor `web2` mentions `database`, and both change it. Values are [worked out late](variables.html#values-are-worked-out-late), so a definition at the bottom uses the overrides at the top.
 
-Push the most general layer first and the most specific last. `Pop` removes the top layer, so you can reuse the layers below for the next target.
+The layers come from `LinkedDictionary`, in the [Hyperbee.Collections](https://stillpoint-software.github.io/hyperbee.collections/) package:
 
-## Choose layers by name
+```bash
+dotnet add package Hyperbee.Collections
+```
 
-You decide which layers apply and in what order. This function picks them from a set of named layers and skips those that don't exist:
+`Push` the general layers first and the specific ones last. `Pop` takes the top one off, ready for the next machine.
+
+## "Where did that value come from?"
+
+Somebody will ask, probably during an incident. Layers have names, so you can answer:
+
+```csharp
+using Hyperbee.Collections;
+
+var variables = new LinkedDictionary<string, string>();
+
+variables.Push( "defaults", new Dictionary<string, string>
+{
+    ["host"] = "localhost",
+    ["port"] = "5432"
+} );
+
+variables.Push( "production", new Dictionary<string, string>
+{
+    ["host"] = "db.internal"
+} );
+
+foreach ( var name in new[] { "host", "port" } )
+{
+    var layer = variables.Nodes().First( node => node.Dictionary.ContainsKey( name ) );
+    Console.WriteLine( $"{name} = {variables[name]}, from {layer.Name}" );
+}
+```
+
+```text
+host = db.internal, from production
+port = 5432, from defaults
+```
+
+Print this next to each deployment, and the question answers itself.
+
+## Pick the layers for a target
+
+You choose which layers apply and in what order. A common order is defaults, environment, role, machine. This function skips the ones that don't exist:
 
 ```csharp
 using Hyperbee.Collections;
 
 var layers = new Dictionary<string, Dictionary<string, string>>
 {
-    ["defaults"] = new() { ["log"] = "info", ["replicas"] = "1", ["summary"] = "{{log}}, {{replicas}} replicas" },
+    ["defaults"] = new() { ["log"] = "info", ["replicas"] = "1" },
     ["production"] = new() { ["log"] = "warning", ["replicas"] = "4" },
     ["worker"] = new() { ["replicas"] = "8" }
 };
 
-Console.WriteLine( Summary( "staging", "web" ) );
-Console.WriteLine( Summary( "production", "web" ) );
-Console.WriteLine( Summary( "production", "worker" ) );
+Console.WriteLine( Describe( "staging", "web" ) );
+Console.WriteLine( Describe( "production", "web" ) );
+Console.WriteLine( Describe( "production", "worker" ) );
 
-string Summary( string environment, string role )
+string Describe( string environment, string role )
 {
-    var variables = new LinkedDictionary<string, string>( StringComparer.OrdinalIgnoreCase );
+    var variables = new LinkedDictionary<string, string>();
 
     foreach ( var name in new[] { "defaults", environment, role } )
     {
@@ -92,52 +120,34 @@ string Summary( string environment, string role )
             variables.Push( name, layer );
     }
 
-    return Template.Render( "{{summary}}", new TemplateOptions( variables ) );
+    return Template.Render( "{{replicas}} replicas, log {{log}}",
+        new TemplateOptions( variables ) );
 }
 ```
 
 ```text
-info, 1 replicas
-warning, 4 replicas
-warning, 8 replicas
+1 replicas, log info
+4 replicas, log warning
+8 replicas, log warning
 ```
 
-## See where a value came from
+Production workers take `replicas` from their role and `log` from their environment. Nobody had to write down that combination.
 
-Each layer has a name, so you can report which one supplied a value. This answers the usual question about a bad deployment setting.
+## Throw changes away
+
+A template can [set values](variables.html#set-a-value-inside-a-template), and an `each` loop sets its variable. Both write to the top layer. Push an empty layer first and pop it afterwards, and your own layers stay clean:
 
 ```csharp
 using Hyperbee.Collections;
 
-var variables = new LinkedDictionary<string, string>( StringComparer.OrdinalIgnoreCase );
-
-variables.Push( "defaults", new Dictionary<string, string> { ["host"] = "localhost", ["port"] = "5432" } );
-variables.Push( "production", new Dictionary<string, string> { ["host"] = "db.prod.internal" } );
-
-foreach ( var name in new[] { "host", "port" } )
-{
-    var source = variables.Nodes().First( node => node.Dictionary.ContainsKey( name ) );
-    Console.WriteLine( $"{name} = {variables[name]} (from {source.Name})" );
-}
-```
-
-```text
-host = db.prod.internal (from production)
-port = 5432 (from defaults)
-```
-
-## Keep a render from changing your variables
-
-Values set inside a template, and the variable of an `each` loop, are written to the top layer. Push an empty layer before you render and pop it afterwards, and your own layers stay as they were:
-
-```csharp
-using Hyperbee.Collections;
-
-var variables = new LinkedDictionary<string, string>( StringComparer.OrdinalIgnoreCase );
+var variables = new LinkedDictionary<string, string>();
 variables.Push( "defaults", new Dictionary<string, string> { ["color"] = "blue" } );
 
 variables.Push( "render" );
-Console.WriteLine( Template.Render( """{{color:"green"}}{{color}}""", new TemplateOptions( variables ) ) );
+
+var template = """{{color:"green"}}{{color}}""";
+Console.WriteLine( Template.Render( template, new TemplateOptions( variables ) ) );
+
 variables.Pop();
 
 Console.WriteLine( variables["color"] );
@@ -148,29 +158,9 @@ green
 blue
 ```
 
-## Lists
+## Two habits that help
 
-Keep a list in one variable, so that a higher layer replaces the whole list:
+- **Keep a list in one variable**, such as `servers = web1,web2`. A higher layer then replaces the whole list. Avoid looping over the variables themselves: that visits every layer, including values that have been overridden, in no fixed order.
+- **Ignore case when names come from people.** Create the dictionary with `new LinkedDictionary<string, string>( StringComparer.OrdinalIgnoreCase )`, and `Host` and `host` are the same name.
 
-```csharp
-using Hyperbee.Collections;
-
-var variables = new LinkedDictionary<string, string>( StringComparer.OrdinalIgnoreCase );
-variables.Push( "defaults", new Dictionary<string, string> { ["servers"] = "local" } );
-variables.Push( "production", new Dictionary<string, string> { ["servers"] = "web1,web2" } );
-
-var template = "{{each server:x => x.servers.Split( ',' )}}[{{server}}]{{/each}}";
-
-Console.WriteLine( Template.Render( template, new TemplateOptions( variables ) ) );
-```
-
-```text
-[web1][web2]
-```
-
-Avoid looping over the variables themselves, as in `x.Where( ... )`, when you use layers. That visits every layer, including values that are overridden, in no fixed order.
-
-## Related
-
-- [Configuration for each environment](../guides/environments.html)
-- [Deploy to many machines](../guides/many-machines.html)
+**Next:** layers supply facts. [Expressions](expressions.html) turn facts into decisions.

@@ -84,5 +84,6 @@ region: west
 
 ## See also
 
+- [Limit what a template can do](../security/limits.html#check-every-value): what a handler can and can't protect.
 - [Secrets](../guides/secrets.html): a handler that reads from a vault.
 - [Missing values](../guides/missing-values.html): handlers that stop the render, or list everything that is missing.
