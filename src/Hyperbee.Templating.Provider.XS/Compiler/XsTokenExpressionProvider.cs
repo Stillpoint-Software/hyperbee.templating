@@ -14,8 +14,10 @@ public delegate TokenExpression CompileLambda( Expression<TokenExpression> lambd
 
 public sealed class XsTokenExpressionProvider : ITokenExpressionProvider
 {
-    private readonly ConcurrentDictionary<string, TokenExpression> TokenExpressions = new();
+    private readonly ConcurrentDictionary<(string Code, ExpressionAllowlist Allowlist), TokenExpression> TokenExpressions = new();
     private readonly CompileLambda _compile;
+    private readonly TypeResolver _typeResolver;
+    private readonly List<IParseExtension> _extensions;
     private readonly XsParser _xsParser;
 
     public XsTokenExpressionProvider(
@@ -24,17 +26,22 @@ public sealed class XsTokenExpressionProvider : ITokenExpressionProvider
         List<IParseExtension> extensions = null )
     {
         _compile = compile ?? (lambda => lambda.Compile());
-        typeResolver ??= new MemberTypeResolver( ReferenceManager.Create() );
-
-        _xsParser = new XsParser(
-            new XsConfig( typeResolver ) { Extensions = extensions ?? [] }
-        );
+        _typeResolver = typeResolver ?? new MemberTypeResolver( ReferenceManager.Create() );
+        _extensions = extensions ?? [];
+        _xsParser = CreateParser( _typeResolver );
     }
 
-    [MethodImpl( MethodImplOptions.AggressiveInlining )]
-    public TokenExpression GetTokenExpression( string codeExpression, MemberDictionary members )
+    public TokenExpression GetTokenExpression( string codeExpression, MemberDictionary members ) =>
+        GetTokenExpression( codeExpression, members, allowlist: null );
+
+    public TokenExpression GetTokenExpression( string codeExpression, MemberDictionary members, ExpressionAllowlist allowlist )
     {
-        return TokenExpressions.GetOrAdd( codeExpression, _ => Compile( codeExpression ) );
+        return TokenExpressions.GetOrAdd(
+            (codeExpression, allowlist),
+            static ( key, provider ) => key.Allowlist == null
+                ? provider._compile( ParseLambda( provider._xsParser, key.Code ) )
+                : provider.CompileAllowed( key.Code, key.Allowlist ),
+            this );
     }
 
     [MethodImpl( MethodImplOptions.AggressiveInlining )]
@@ -43,7 +50,32 @@ public sealed class XsTokenExpressionProvider : ITokenExpressionProvider
         TokenExpressions.Clear();
     }
 
-    private TokenExpression Compile( ReadOnlySpan<char> codeExpression )
+    private XsParser CreateParser( TypeResolver typeResolver ) =>
+        new( new XsConfig( typeResolver ) { Extensions = _extensions } );
+
+    // Checks the expression twice. The resolver refuses type names while parsing, because XS already
+    // evaluates constants then. The visitor checks every member in the parsed tree, including those
+    // that the expression uses without naming their type.
+
+    private TokenExpression CompileAllowed( string codeExpression, ExpressionAllowlist allowlist )
+    {
+        if ( _extensions.Exists( extension => extension.Type.HasFlag( ExtensionType.Directive ) ) )
+            throw new NotSupportedException( "An expression allowlist cannot be used with XS directive extensions, because they run while an expression is parsed." );
+
+        var typeResolver = new AllowlistTypeResolver( _typeResolver, allowlist );
+
+        try
+        {
+            var lambda = ParseLambda( CreateParser( typeResolver ), codeExpression );
+            return _compile( (Expression<TokenExpression>) new AllowlistVisitor( allowlist ).Visit( lambda ) );
+        }
+        catch ( SyntaxException ) when ( typeResolver.Refusal != null )
+        {
+            throw typeResolver.Refusal;
+        }
+    }
+
+    private static Expression<TokenExpression> ParseLambda( XsParser parser, ReadOnlySpan<char> codeExpression )
     {
         var start = codeExpression.IndexOf( "=>" );
         var argument = codeExpression[..start].Trim().ToString();
@@ -51,7 +83,7 @@ public sealed class XsTokenExpressionProvider : ITokenExpressionProvider
 
         var codeParameter = Parameter( typeof( IReadOnlyMemberDictionary ), argument );
 
-        var expression = ParseBody( body, codeParameter );
+        var expression = ParseBody( parser, body, codeParameter );
         var expressionBody = expression as BlockExpression;
 
         var lambdaParameter = Parameter( typeof( IReadOnlyMemberDictionary ) );
@@ -63,7 +95,7 @@ public sealed class XsTokenExpressionProvider : ITokenExpressionProvider
         else
             expressions.AddRange( expressionBody.Expressions );
 
-        var lambda = Lambda<TokenExpression>(
+        return Lambda<TokenExpression>(
             Convert(
                 Block(
                     expressionBody?.Variables,
@@ -72,25 +104,23 @@ public sealed class XsTokenExpressionProvider : ITokenExpressionProvider
                 typeof( object )
             ),
             lambdaParameter );
-
-        return _compile( lambda );
     }
 
     // XS ends a statement with ';'. A template expression such as {{ x => x.name }} may leave it out,
     // so a body that does not parse is tried again with one added. The new line keeps the ';' out of
     // a trailing comment. When neither parses, the error is the one for the body as it was written.
 
-    private Expression ParseBody( string body, ParameterExpression codeParameter )
+    private static Expression ParseBody( XsParser parser, string body, ParameterExpression codeParameter )
     {
         try
         {
-            return Parse( body, codeParameter );
+            return Parse( parser, body, codeParameter );
         }
         catch ( SyntaxException )
         {
             try
             {
-                return Parse( body + "\n;", codeParameter );
+                return Parse( parser, body + "\n;", codeParameter );
             }
             catch ( SyntaxException )
             {
@@ -101,7 +131,7 @@ public sealed class XsTokenExpressionProvider : ITokenExpressionProvider
         }
     }
 
-    private Expression Parse( string body, ParameterExpression codeParameter )
+    private static Expression Parse( XsParser parser, string body, ParameterExpression codeParameter )
     {
         var scope = new ParseScope();
         scope.EnterScope( FrameType.Method );
@@ -110,7 +140,7 @@ public sealed class XsTokenExpressionProvider : ITokenExpressionProvider
         {
             scope.Variables.Add( codeParameter.Name, codeParameter );
 
-            return _xsParser.Parse( body, scope: scope );
+            return parser.Parse( body, scope: scope );
         }
         finally
         {
@@ -126,9 +156,9 @@ public sealed class XsTokenExpressionProvider : ITokenExpressionProvider
         private static readonly MethodInfo MemberGetValueAs = typeof( IReadOnlyMemberDictionary )
             .GetMethod( nameof( IReadOnlyMemberDictionary.GetValueAs ), [typeof( string )] )!;
 
-        private static readonly PropertyInfo MemberIndexer = typeof( MemberDictionary )
-            .GetProperties()
-            .First( x => x.GetIndexParameters().Length > 0 );
+        private static readonly PropertyInfo MemberIndexer = typeof( IReadOnlyDictionary<string, string> )
+            .GetProperty( "Item" )!;
+
         public MemberTypeResolver( ReferenceManager referenceManager ) : base( referenceManager ) { }
 
         // Resolves a member expression for the given target expression.
@@ -161,11 +191,7 @@ public sealed class XsTokenExpressionProvider : ITokenExpressionProvider
                     Constant( name ) );
             }
 
-            return Property(
-                Convert( targetExpression, typeof( MemberDictionary ) ),
-                MemberIndexer,
-                Constant( name ) );
-
+            return Property( targetExpression, MemberIndexer, Constant( name ) );
         }
     }
 }
