@@ -45,3 +45,5 @@ The build fails if `title` or `description` is missing.
 Edit `llms-intro.txt` when the install steps, the main API, or the common tasks change.
 
 Pushing to `main` publishes the site through `.github/workflows/deploy-gh-pages.yml`.
+
+`template-tokens.mjs` colors template tokens such as `{{name}}` in every code block, also inside C# strings.

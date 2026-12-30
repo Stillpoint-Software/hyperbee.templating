@@ -97,3 +97,98 @@
 .sl-markdown-content li > p + :is(ul, ol) {
   margin-top: 0.25rem;
 }
+
+/* Template tokens in code blocks; see template-tokens.mjs. */
+:root {
+  --hb-token-bg: rgb(17 181 223 / 0.13);
+  --hb-delimiter: #ff8fc6;
+  --hb-keyword: #ff8fc6;
+  --hb-name: #74dcf5;
+  --hb-method: #c3b1ff;
+  --hb-string: #f2c57c;
+  --hb-text: #dbe5f0;
+}
+:root[data-theme='light'] {
+  --hb-token-bg: rgb(17 181 223 / 0.12);
+  --hb-delimiter: #ad1f66;
+  --hb-keyword: #ad1f66;
+  --hb-name: #07607a;
+  --hb-method: #5b3fb5;
+  --hb-string: #805000;
+  --hb-text: #1d2c40;
+}
+.expressive-code .hb-token,
+.expressive-code .hb-token span {
+  color: var(--hb-token-color) !important;
+}
+.expressive-code .hb-token {
+  background: var(--hb-token-bg);
+}
+.hb-delimiter { --hb-token-color: var(--hb-delimiter); }
+.hb-keyword { --hb-token-color: var(--hb-keyword); font-weight: 650; }
+.hb-name { --hb-token-color: var(--hb-name); }
+.hb-method { --hb-token-color: var(--hb-method); }
+.hb-string, .hb-number { --hb-token-color: var(--hb-string); }
+.hb-text { --hb-token-color: var(--hb-text); }
+
+/* Home page */
+.sl-markdown-content .hb-lead {
+  max-width: 44rem;
+  font-size: var(--sl-text-lg);
+  color: var(--sl-color-gray-2);
+}
+.sl-markdown-content .hb-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.sl-markdown-content .hb-columns > * {
+  min-width: 0;
+  margin: 0;
+}
+.sl-markdown-content .hb-layers {
+  display: grid;
+  gap: 0.4rem;
+  margin-block: 1.5rem;
+}
+.sl-markdown-content .hb-layers > div {
+  display: grid;
+  grid-template-columns: 8rem repeat(3, 1fr);
+  gap: 0.4rem;
+  margin: 0;
+}
+.sl-markdown-content .hb-layers span {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px dashed var(--sl-color-hairline);
+  border-radius: 0.4rem;
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-gray-3);
+  overflow-wrap: anywhere;
+}
+.sl-markdown-content .hb-layers span:first-child {
+  border-color: transparent;
+  padding-inline: 0;
+  font-weight: 600;
+  color: var(--sl-color-white);
+}
+.sl-markdown-content .hb-layers .wins {
+  border: 1px solid var(--sl-color-accent);
+  background: var(--sl-color-accent-low);
+  color: var(--sl-color-white);
+  font-weight: 600;
+}
+.sl-markdown-content .hb-layers .result span {
+  border-style: solid;
+  color: var(--sl-color-white);
+}
+@media (max-width: 40rem) {
+  .sl-markdown-content .hb-layers > div {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .sl-markdown-content .hb-layers span:first-child {
+    grid-column: 1 / -1;
+    padding-block: 0.25rem 0;
+  }
+}
