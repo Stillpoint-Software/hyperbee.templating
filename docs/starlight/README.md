@@ -41,6 +41,7 @@ The build fails if `title` or `description` is missing.
 ## AI and search discovery
 
 `llms.txt` is generated on every build from `docs/site/llms-intro.txt` and each page's title and description.
-Edit `llms-intro.txt` when the install steps, main API, or guidance on when to use the library changes.
+`llms-full.txt` holds the summary and the full text of every page.
+Edit `llms-intro.txt` when the install steps, the main API, or the common tasks change.
 
 Pushing to `main` publishes the site through `.github/workflows/deploy-gh-pages.yml`.
