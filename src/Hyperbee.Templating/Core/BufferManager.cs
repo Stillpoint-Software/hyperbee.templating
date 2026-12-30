@@ -4,44 +4,49 @@ using Hyperbee.Templating.Internal;
 
 namespace Hyperbee.Templating.Core;
 
+// Supplies template text either from a fixed span, or from a reader through one buffer.
+//
+// The buffer normally slides: text that was already processed is dropped to make room for the
+// next read. A loop must be able to go back to its start, so while a loop is open (SetGrow) nothing
+// is dropped, positions stay valid, and the buffer grows when it is full.
+
 internal ref struct BufferManager
 {
-    private readonly ArrayPool<char> _arrayPool;
-    private readonly List<BufferState> _buffers;
-    private int _currentBufferIndex;
-    private int _currentBufferPos;
-    private readonly int _bufferSize;
-    private bool _grow;
-
     private readonly ReadOnlySpan<char> _fixedSpan;
+    private readonly int _bufferSize;
+
+    private char[] _buffer;
+    private int _capacity;
+    private int _end; // end of the text in the buffer
+    private int _position;
+    private bool _grow;
 
     public BufferManager( int bufferSize )
     {
-        _arrayPool = ArrayPool<char>.Shared;
-        _buffers = [];
         _bufferSize = bufferSize;
     }
 
     public BufferManager( ReadOnlySpan<char> span )
     {
-        _bufferSize = span.Length;
         _fixedSpan = span;
+        IsFixed = true;
+        IsCompleted = true;
     }
 
-    public readonly int BufferSize => _bufferSize;
-    public readonly bool IsFixed => _fixedSpan.Length > 0;
+    public readonly bool IsFixed { get; }
+
+    // True when there is no more text to read. The current span then holds all that remains.
+    public bool IsCompleted { get; private set; }
+
+    public readonly int CurrentPosition => _position;
 
     [MethodImpl( MethodImplOptions.AggressiveInlining )]
-    public void AdvanceCurrentSpan( int advanceBy ) => _currentBufferPos += advanceBy;
+    public void AdvanceCurrentSpan( int advanceBy ) => _position += advanceBy;
 
     [MethodImpl( MethodImplOptions.AggressiveInlining )]
     public readonly ReadOnlySpan<char> GetCurrentSpan()
     {
-        if ( IsFixed )
-            return _fixedSpan[_currentBufferPos..];
-
-        var bufferState = _buffers[_currentBufferIndex];
-        return bufferState.Buffer.AsSpan( _currentBufferPos, bufferState.TotalCharacters - _currentBufferPos );
+        return IsFixed ? _fixedSpan[_position..] : _buffer.AsSpan( _position, _end - _position );
     }
 
     [MethodImpl( MethodImplOptions.AggressiveInlining )]
@@ -59,117 +64,68 @@ internal ref struct BufferManager
         _grow = grow;
     }
 
+    // Reads more text and returns everything from the current position.
+
     public ReadOnlySpan<char> ReadSpan( TextReader reader )
     {
-        if ( IsFixed && reader == null )
+        if ( IsCompleted )
+            return GetCurrentSpan();
+
+        if ( _buffer == null )
         {
-            _currentBufferPos = 0;
-            return _fixedSpan;
+            _capacity = _bufferSize;
+            _buffer = ArrayPool<char>.Shared.Rent( _capacity );
         }
 
-        var first = _buffers.Count == 0;
-        var rent = _grow || first;
-
-        BufferState bufferState;
-
-        if ( rent )
+        if ( !_grow && _position > 0 )
         {
-            // Rent a new buffer and add to the list
-            bufferState = new BufferState( _arrayPool.Rent( _bufferSize ) );
-            _buffers.Add( bufferState );
-            _currentBufferIndex = _buffers.Count - 1;
-        }
-        else
-        {
-            // Use the existing buffer
-            bufferState = _buffers[_currentBufferIndex];
+            _buffer.AsSpan( _position, _end - _position ).CopyTo( _buffer );
+            _end -= _position;
+            _position = 0;
         }
 
-        // Slide remainder of the current buffer if necessary
-        var remainder = 0;
+        if ( _end == _capacity )
+            Grow();
 
-        if ( !first )
-        {
-            remainder = bufferState.TotalCharacters - _currentBufferPos;
+        // a reader can return less than requested before it reaches the end; only zero means the end
 
-            if ( remainder > 0 )
-                Array.Copy( bufferState.Buffer, _currentBufferPos, bufferState.Buffer, 0, remainder );
-        }
+        var read = reader.Read( _buffer.AsSpan( _end, _capacity - _end ) );
 
-        // Read new data into the buffer
-        _currentBufferPos = 0;
+        if ( read == 0 )
+            IsCompleted = true;
 
-        var span = bufferState.Buffer.AsSpan( remainder, _bufferSize - remainder );
-        var read = reader.Read( span );
+        _end += read;
 
-        bufferState.TotalCharacters = read + remainder;
-
-        return bufferState.TotalCharacters == 0 ? [] : bufferState.Buffer.AsSpan( 0, bufferState.TotalCharacters );
+        return GetCurrentSpan();
     }
-
-    public readonly int CurrentPosition => IsFixed ? _currentBufferPos : _currentBufferIndex * _bufferSize + _currentBufferPos;
 
     public void Position( int position )
     {
         ThrowIf.Negative( position, nameof( position ) );
 
-        if ( IsFixed )
-        {
-            _currentBufferPos = position;
-            return;
-        }
-
-        var remainingPosition = position;
-
-        for ( var i = 0; i < _buffers.Count; i++ )
-        {
-            if ( remainingPosition < _bufferSize )
-            {
-                _currentBufferIndex = i;
-                _currentBufferPos = remainingPosition;
-                return;
-            }
-
-            remainingPosition -= _bufferSize;
-        }
-
-        throw new InvalidOperationException( "Position exceeds buffered content." );
-    }
-
-    public void TrimBuffers()
-    {
-        _currentBufferPos = 0;
-        _currentBufferIndex = 0;
-
-        if ( IsFixed )
-            return;
-
-        while ( _buffers.Count > 1 )
-        {
-            _arrayPool.Return( _buffers[0].Buffer );
-            _buffers.RemoveAt( 0 );
-        }
+        _position = position;
     }
 
     public void ReleaseBuffers()
     {
-        _currentBufferPos = 0;
-        _currentBufferIndex = 0;
-
-        if ( IsFixed )
+        if ( _buffer == null )
             return;
 
-        foreach ( var buffer in _buffers )
-        {
-            _arrayPool.Return( buffer.Buffer );
-        }
+        ArrayPool<char>.Shared.Return( _buffer );
 
-        _buffers.Clear();
+        _buffer = null;
+        _position = 0;
+        _end = 0;
     }
 
-    private class BufferState( char[] buffer )
+    private void Grow()
     {
-        public char[] Buffer { get; } = buffer;
-        public int TotalCharacters { get; set; }
+        _capacity = checked(_capacity * 2);
+
+        var buffer = ArrayPool<char>.Shared.Rent( _capacity );
+        _buffer.AsSpan( 0, _end ).CopyTo( buffer );
+
+        ArrayPool<char>.Shared.Return( _buffer );
+        _buffer = buffer;
     }
 }

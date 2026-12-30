@@ -44,17 +44,23 @@ namespace Hyperbee.Templating.Tests.Text
         }
 
         [TestMethod]
-        public void Should_suppress_content_for_falsy_unmatched_if()
+        [DataRow( "{{if yes}}tail" )]
+        [DataRow( "{{if yes}}{{yes}}" )]
+        [DataRow( "{{if no}}tail" )]
+        [DataRow( "{{if no}}a{{else}}tail" )]
+        [DataRow( "{{each n:x => x.list.Split( ',' )}}{{n}} tail" )]
+        [DataRow( "{{while no}}tail" )]
+        [DataRow( "{{if yes}}{{if yes}}a{{/if}}tail" )]
+        public void Should_throw_when_block_is_not_closed( string template )
         {
-            // arrange - unmatched if with falsy condition suppresses content
-            const string template = "start{{if hide}}hello";
-            var options = new TemplateOptions().AddVariable( "hide", "false" );
+            // arrange
+            var options = new TemplateOptions()
+                .AddVariable( "yes", "yes" )
+                .AddVariable( "no", "no" )
+                .AddVariable( "list", "1,2" );
 
-            // act
-            var result = Template.Render( template, options );
-
-            // assert - falsy if suppresses trailing content
-            Assert.AreEqual( "start", result );
+            // act & assert
+            Assert.ThrowsExactly<TemplateException>( () => Template.Render( template, options ) );
         }
 
         [TestMethod]
@@ -105,6 +111,63 @@ namespace Hyperbee.Templating.Tests.Text
 
             // act & assert
             Assert.ThrowsExactly<TemplateException>( () => Template.Render( template, default ) );
+        }
+
+        [TestMethod]
+        [DataRow( "{{if}}a{{/if}}" )]
+        [DataRow( "{{while}}a{{/while}}" )]
+        [DataRow( "{{if name}}a{{else b}}c{{/if}}" )]
+        [DataRow( "{{if name}}a{{/if b}}" )]
+        [DataRow( "{{while no}}a{{/while b}}" )]
+        [DataRow( "{{each n:x => x.name.Split( ',' )}}a{{/each b}}" )]
+        [DataRow( "{{each name}}a{{/each}}" )]
+        [DataRow( "{{each n:x => x.missing.Split( ',' )}}a{{/each}}" )]
+        [DataRow( "{{if x => x.missing}}a{{/if}}" )]
+        [DataRow( "{{value:{{x => x.missing}}}}" )]
+        [DataRow( "{{not a name}}" )]
+        [DataRow( "{{if name}}a{{else}}b{{else}}c{{/if}}" )]
+        public void Should_throw_on_invalid_statement( string template )
+        {
+            // arrange
+            var options = new TemplateOptions()
+                .AddVariable( "name", "me" )
+                .AddVariable( "no", "no" );
+
+            // act & assert
+            Assert.ThrowsExactly<TemplateException>( () => Template.Render( template, options ) );
+        }
+
+        [TestMethod]
+        [DataRow( "{{iffy}} {{elsewhere}} {{whiled}} {{eachone}}" )]
+        public void Should_allow_names_that_start_with_a_keyword( string template )
+        {
+            // arrange
+            var options = new TemplateOptions()
+                .AddVariable( "iffy", "1" )
+                .AddVariable( "elsewhere", "2" )
+                .AddVariable( "whiled", "3" )
+                .AddVariable( "eachone", "4" );
+
+            // act
+            var result = Template.Render( template, options );
+
+            // assert
+            Assert.AreEqual( "1 2 3 4", result );
+        }
+
+        [TestMethod]
+        public void Should_not_replace_escaped_tokens_in_values()
+        {
+            // arrange
+            var options = new TemplateOptions()
+                .AddVariable( "value", "\\{{name}} {{name}}" )
+                .AddVariable( "name", "me" );
+
+            // act
+            var result = Template.Render( "{{value}}", options );
+
+            // assert
+            Assert.AreEqual( "\\{{name}} me", result );
         }
 
         [TestMethod]

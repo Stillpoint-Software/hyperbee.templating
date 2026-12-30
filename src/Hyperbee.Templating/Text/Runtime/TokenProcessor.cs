@@ -55,6 +55,13 @@ internal class TokenProcessor
             case TokenType.If:
             case TokenType.While:
             case TokenType.Each:
+                if ( frames.IsFalsy )
+                {
+                    // Inside a suppressed block. Track the nesting, but evaluate nothing.
+                    frames.Push( token, false );
+                    return TokenAction.Ignore;
+                }
+
                 // Fall through to resolve value.
                 break;
 
@@ -71,6 +78,7 @@ internal class TokenProcessor
                 return ProcessEndEachToken( frames, token );
 
             case TokenType.Define:
+                if ( frames.IsFalsy ) return TokenAction.Ignore;
                 return ProcessDefineToken( token );
 
             case TokenType.Undefined:
@@ -151,7 +159,7 @@ internal class TokenProcessor
         if ( !frames.IsTokenType( TokenType.If ) )
             throw new TemplateException( "Syntax error. Invalid `else` without matching `if`.", token.Id );
 
-        frames.Push( token, !frames.IsTruthy );
+        frames.PushElse( token );
         return TokenAction.Ignore;
     }
 
@@ -160,10 +168,7 @@ internal class TokenProcessor
         if ( frames.Depth == 0 || !frames.IsTokenType( TokenType.If ) && !frames.IsTokenType( TokenType.Else ) )
             throw new TemplateException( "Syntax error. Invalid `/if` without matching `if`.", token.Id );
 
-        if ( frames.IsTokenType( TokenType.Else ) )
-            frames.Pop(); // pop the else
-
-        frames.Pop(); // pop the if
+        frames.Pop(); // pop the if, or the else that replaced it
         return TokenAction.Ignore;
     }
 
@@ -178,6 +183,13 @@ internal class TokenProcessor
     {
         if ( frames.Depth == 0 || !frames.IsTokenType( TokenType.While ) )
             throw new TemplateException( "Syntax error. Invalid `/while` without matching `while`.", token.Id );
+
+        if ( frames.IsFalsy )
+        {
+            // the block did not run
+            frames.Pop();
+            return TokenAction.Ignore;
+        }
 
         var whileToken = frames.Peek().Token;
 
@@ -213,6 +225,11 @@ internal class TokenProcessor
             _members[token.Name] = value;
             frames.Push( token, true, new EnumeratorDefinition( Name: token.Name, Enumerator: enumerator ), state.CurrentPos );
         }
+        else
+        {
+            // no items, so suppress the block
+            frames.Push( token, false );
+        }
 
         return TokenAction.Ignore;
     }
@@ -221,6 +238,13 @@ internal class TokenProcessor
     {
         if ( frames.Depth == 0 || !frames.IsTokenType( TokenType.Each ) )
             throw new TemplateException( "Syntax error. Invalid /each without matching each.", token.Id );
+
+        if ( frames.IsFalsy )
+        {
+            // the block did not run
+            frames.Pop();
+            return TokenAction.Ignore;
+        }
 
         var frame = frames.Peek();
         var (currentName, enumerator) = frame.EnumeratorDefinition;
