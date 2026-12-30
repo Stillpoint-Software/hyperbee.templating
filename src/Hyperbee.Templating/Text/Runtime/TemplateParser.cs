@@ -13,6 +13,7 @@ public class TemplateParser
     private readonly int _maxTokenDepth;
     private readonly string _tokenLeft;
     private readonly string _tokenRight;
+    private readonly string _nestedLeft; // the braces that _tokenRight closes
 
     public TemplateParser( TemplateOptions options )
     {
@@ -20,6 +21,7 @@ public class TemplateParser
 
         _maxTokenDepth = options.MaxTokenDepth;
         (_tokenLeft, _tokenRight) = options.TokenDelimiters();
+        _nestedLeft = new string( '{', _tokenRight.Length );
 
         TokenParser = new TokenParser( options );
         TokenProcessor = new TokenProcessor( options );
@@ -50,43 +52,45 @@ public class TemplateParser
                 var span = buffer.CurrentSpan;
                 var start = span.IndexOf( _tokenLeft );
 
-                // write the text before the token
-
-                var textLength = start >= 0 ? start : GetTextLength( span, buffer.IsCompleted );
-
-                if ( state.Frames.IsTruthy )
-                    writer.Write( span[..textLength] );
-
-                buffer.Position += textLength;
-
-                // find the token end
-
-                var token = start >= 0 ? span[(start + _tokenLeft.Length)..] : default;
-                var tokenLength = start >= 0 ? IndexOfTokenEnd( token ) : -1;
-
-                if ( tokenLength >= 0 )
+                if ( start == -1 )
                 {
-                    buffer.Position += _tokenLeft.Length + tokenLength + _tokenRight.Length;
-                    ProcessToken( token[..tokenLength], ref buffer, writer, state );
-                    continue;
-                }
+                    // no token: write the text. unless this is the end of the template,
+                    // keep back what could be the start of a delimiter
 
-                // no complete token: read more, and scan again from the current position
+                    var textLength = buffer.IsCompleted ? span.Length : Math.Max( 0, span.Length - (_tokenLeft.Length - 1) );
+                    WriteText( writer, span[..textLength], state );
+                    buffer.Position += textLength;
 
-                if ( !buffer.IsCompleted )
-                {
+                    if ( buffer.IsCompleted )
+                        break;
+
                     buffer.Read( keepText: state.Frames.HasLoop );
                     continue;
                 }
 
-                if ( start >= 0 )
-                    throw new TemplateException( "Missing right token delimiter." );
+                WriteText( writer, span[..start], state );
+                buffer.Position += start;
 
-                break;
+                var token = span[(start + _tokenLeft.Length)..];
+                var tokenLength = IndexOfTokenEnd( token );
+
+                if ( tokenLength == -1 )
+                {
+                    // incomplete token: read more, and scan it again from its start
+
+                    if ( buffer.IsCompleted )
+                        throw new TemplateException( "Missing right token delimiter." );
+
+                    buffer.Read( keepText: state.Frames.HasLoop );
+                    continue;
+                }
+
+                buffer.Position += _tokenLeft.Length + tokenLength + _tokenRight.Length;
+                ProcessToken( token[..tokenLength], ref buffer, writer, state );
             }
 
             if ( state.Frames.Depth != 0 )
-                throw new TemplateException( "Missing end if, end while, or end each.", state.Frames.Peek().Token.Id );
+                throw new TemplateException( "Missing end if, end while, or end each.", state.Frames.Peek().Token.Id.ToString() );
         }
         catch ( TemplateException )
         {
@@ -103,11 +107,10 @@ public class TemplateParser
         }
     }
 
-    // unless the template is complete, keep back what could be the start of a delimiter
-
-    private int GetTextLength( ReadOnlySpan<char> span, bool isCompleted )
+    private static void WriteText( TextWriter writer, ReadOnlySpan<char> text, TemplateState state )
     {
-        return isCompleted ? span.Length : Math.Max( 0, span.Length - (_tokenLeft.Length - 1) );
+        if ( !text.IsEmpty && state.Frames.IsTruthy )
+            writer.Write( text );
     }
 
     private void ProcessToken( ReadOnlySpan<char> token, ref BufferManager buffer, TextWriter writer, TemplateState state )
@@ -142,94 +145,65 @@ public class TemplateParser
                 return;
         }
 
-        var start = value.IndexOfIgnoreEscaped( _tokenLeft );
+        // write the value, and process any nested tokens
 
-        if ( start == -1 ) // token is literal
+        int start;
+
+        while ( (start = value.IndexOfIgnoreEscaped( _tokenLeft )) != -1 )
         {
-            writer.Write( value );
-            return;
-        }
-
-        // nested token processing
-        do
-        {
-            // write any leading literal
-
-            if ( start > 0 && state.Frames.IsTruthy )
-                writer.Write( value[..start] );
-
+            WriteText( writer, value[..start], state );
             value = value[(start + _tokenLeft.Length)..];
 
-            // find token end
+            var tokenLength = IndexOfTokenEnd( value );
 
-            var stop = IndexOfTokenEnd( value );
-
-            if ( stop == -1 )
+            if ( tokenLength == -1 )
                 throw new TemplateException( "Missing right token delimiter." );
 
-            var innerValue = value[..stop];
-            value = value[(stop + _tokenRight.Length)..];
+            var nestedToken = TokenParser.ParseToken( value[..tokenLength], state.NextTokenId++ );
+            value = value[(tokenLength + _tokenRight.Length)..];
 
-            // process token
-            var innerToken = TokenParser.ParseToken( innerValue, state.NextTokenId++ );
-            tokenAction = TokenProcessor.ProcessToken( innerToken, state, out var tokenValue );
+            var nestedAction = TokenProcessor.ProcessToken( nestedToken, state, out var nestedValue );
 
-            if ( tokenAction != TokenAction.Ignore )
-                WriteTokenValue( writer, tokenValue, tokenAction, state, recursionCount );
+            if ( nestedAction != TokenAction.Ignore )
+                WriteTokenValue( writer, nestedValue, nestedAction, state, recursionCount );
+        }
 
-            // find next token start
-
-            start = !value.IsEmpty ? value.IndexOfIgnoreEscaped( _tokenLeft ) : -1;
-
-            if ( start == -1 && !value.IsEmpty && state.Frames.IsTruthy )
-                writer.Write( value );
-
-        } while ( start != -1 );
+        WriteText( writer, value, state );
     }
 
-    // Finds the right delimiter that ends a token. Quoted strings, and delimiters that are nested in a
-    // code expression, are ignored.
+    // Finds the right delimiter that ends a token, ignoring quoted strings and nested braces
 
     private int IndexOfTokenEnd( ReadOnlySpan<char> span )
     {
         var depth = 0;
-        var pos = 0;
 
-        while ( true )
+        for ( var pos = 0; pos < span.Length; pos++ )
         {
-            var offset = span[pos..].IndexOfAny( '"', _tokenLeft[0], _tokenRight[0] );
+            var offset = span[pos..].IndexOfAny( '"', _nestedLeft[0], _tokenRight[0] );
 
             if ( offset == -1 )
-                return -1;
+                break;
 
             pos += offset;
-            var current = span[pos..];
 
-            if ( current[0] == '"' )
+            if ( span[pos] == '"' )
             {
-                var quotedLength = current.QuotedLength();
-
-                if ( quotedLength == -1 )
-                    return -1;
-
-                pos += quotedLength;
+                pos = span.IndexOfClosingQuote( pos );
             }
-            else if ( current.StartsWith( _tokenLeft ) )
+            else if ( span[pos..].StartsWith( _nestedLeft ) )
             {
                 depth++;
-                pos += _tokenLeft.Length;
+                pos += _nestedLeft.Length - 1;
             }
-            else if ( current.StartsWith( _tokenRight ) )
+            else if ( span[pos..].StartsWith( _tokenRight ) )
             {
                 if ( depth-- == 0 )
                     return pos;
 
-                pos += _tokenRight.Length;
-            }
-            else
-            {
-                pos++;
+                pos += _tokenRight.Length - 1;
             }
         }
+
+        return -1;
     }
 }

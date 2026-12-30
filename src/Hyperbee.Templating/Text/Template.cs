@@ -1,4 +1,5 @@
-﻿using Hyperbee.Templating.Configure;
+﻿using System.Text;
+using Hyperbee.Templating.Configure;
 using Hyperbee.Templating.Text.Runtime;
 
 namespace Hyperbee.Templating.Text;
@@ -45,7 +46,7 @@ public static class Template
         if ( pos < 0 )
             return template.ToString();
 
-        using var writer = new StringWriter();
+        using var writer = new StringWriter( new StringBuilder( template.Length ) );
         writer.Write( template[..pos] );
         parser.ParseTemplate( template[pos..], writer );
         return writer.ToString();
