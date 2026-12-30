@@ -1,197 +1,140 @@
 ---
 layout: default
 title: Examples
-description: "Working C# examples of Hyperbee.Templating: variables, expressions, nested tokens, if, while, each, inline definitions, and methods."
+description: "A template and its result for every feature of Hyperbee.Templating: variables, expressions, if, each, while, inline values and methods."
 parent: Reference
-nav_order: 7
+nav_order: 2
 ---
 
 # Examples
 
-## Variable Substitution
-
-```csharp
-using Hyperbee.Templating.Configure;
-using Hyperbee.Templating.Text;
-
-var template = "hello {{name}}.";
-
-var result = Template.Render(template, new()
-{
-    Variables =
-    {
-        ["name"] = "me"
-    }
-});
-
-Console.WriteLine(result); // Output: hello me.
-```
-
-## Expression Substitution
-
-```csharp
-var template = "hello {{x => x.name.ToUpper()}}.";
-
-var result = Template.Render(template, new()
-{
-    Variables =
-    {
-        ["name"] = "me"
-    }
-});
-
-Console.WriteLine(result); // Output: hello ME.
-```
-
-## Token Nesting
-
-```csharp
-var template = "hello {{fullname}}.";
-
-var result = Template.Render(template, new()
-{
-    Variables =
-    {
-        ["fullname"] = "{{first}} {{last}}",
-        ["first"] = "Hari",
-        ["last"] = "Seldon"
-    }
-});
-
-Console.WriteLine(result); // Output: hello Hari Seldon.
-```
-
-## Conditional Flow
-
-### If Statement
-
-```csharp
-var template = "{{if condition}}hello {{name}}.{{/if}}";
-
-var result = Template.Render(template, new()
-{
-    Variables =
-    {
-        ["condition"] = "true",
-        ["name"] = "me"
-    }
-});
-
-Console.WriteLine(result); // Output: hello me.
-```
-
-### If-Else Statement
-
-```csharp
-var template = "hello {{if condition}}{{name1}}{{else}}{{name2}}{{/if}}.";
-
-var result = Template.Render(template, new()
-{
-    Variables =
-    {
-        ["condition"] = "false",
-        ["name1"] = "me",
-        ["name2"] = "you",
-    }
-});
-
-Console.WriteLine(result); // Output: hello you.
-```
-
-### While Statement
-
-```csharp
-var template = "{{while x => x.counter<int> < 3}}{{counter}}{{counter:{{x => x.counter<int> + 1}}}}{{/while}}";
-
-var result = Template.Render(template, new()
-{
-    Variables =
-    {
-        ["counter"] = "0"
-    }
-});
-
-Console.WriteLine(result); // Output: 012
-```
-
-### Each Statement
-
-```csharp
-var template = "{{each n:x => x.list.Split( \",\" )}}World {{n}},{{/each}}";
-
-var result = Template.Render(template, new()
-{
-    Variables = 
-    { 
-        ["list"] = "John,James,Sarah" 
-    }
-});
-
-Console.WriteLine(result); // Output: World John,World James,World Sarah,
-```
-
-```csharp
-var template = "{{each n:x => x.Where( t => Regex.IsMatch( t.Key, \"people*\" ) ).Select( t => t.Value )}}hello {{n}}. {{/each}}";
-
-var result = Template.Render(template, new()
-{
-    Variables = 
-    {
-        ["people[0]"] = "John",
-        ["people[1]"] = "Jane",
-        ["people[2]"] = "Doe"
-    }
-});
-
-Console.WriteLine(result); // Output: hello John. hello Jane. hello Doe. 
-```
-
-## Inline Definitions
-
-```csharp
-var template = """{{identity:"me"}}hello {{identity}}.""";
-
-var result = Template.Render(template, default);
-
-Console.WriteLine(result); // Output: hello me.
-```
-
-```csharp
-var template = """{{identity:{{x => "me"}} }}hello {{identity}}.""";
-
-var result = Template.Render(template, default);
-
-Console.WriteLine(result); // Output: hello me.
-```
-
-## Method Invocation
-
-### Framework Method
-
-```csharp
-var template = "hello {{x => x.name.ToUpper()}}.";
-
-var result = Template.Render(template, new()
-{
-    Variables =
-    {
-        ["name"] = "me"
-    }
-});
-
-Console.WriteLine(result); // Output: hello ME.
-```
-
-### User-Defined Method
+A template and its result for each feature. They all use the same variables and method:
 
 ```csharp
 var options = new TemplateOptions()
-    .AddMethod("MyUpper").Expression<string,string>( input => input.ToUpper())
-    .AddVariable("name", "me");
+    .AddVariable( "first", "Hari" )
+    .AddVariable( "last", "Seldon" )
+    .AddVariable( "fullname", "{{first}} {{last}}" )
+    .AddVariable( "member", "yes" )
+    .AddVariable( "guest", "no" )
+    .AddVariable( "count", "3" )
+    .AddVariable( "price", "12.5" )
+    .AddVariable( "cities", "Terminus,Trantor,Siwenna" )
+    .AddMethod( "Initial" ).Expression<string, string>( name => name[..1] );
 
-var template = "hello {{x => x.MyUpper( x.name )}}.";
+string Render( string template ) => Template.Render( template, options );
+```
 
-var result = Template.Render(template, options);
+## Variables
 
-Console.WriteLine(result); // Output: hello ME.
+A variable, and one that is built from two others:
+
+```txt title="Template"
+Dear {{first}}, your name is {{fullname}}.
+```
+
+```text
+Dear Hari, your name is Hari Seldon.
+```
+
+## Expressions
+
+Text, numbers and formatting:
+
+```txt title="Template"
+{{x => x.last.ToUpper()}}
+{{x => x.count<int> * 2}} seats
+{{x => (x.count<int> * x.price<decimal>).ToString( "0.00" )}} in total
+```
+
+```text
+SELDON
+6 seats
+37.50 in total
+```
+
+A choice between two texts:
+
+```txt title="Template"
+{{count}} {{x => x.count<int> == 1 ? "ticket" : "tickets"}}
+```
+
+```text
+3 tickets
+```
+
+## If
+
+With a variable, with `!`, and with an expression:
+
+```txt title="Template"
+{{if member}}Welcome back.{{else}}Join us!{{/if}}
+{{if !guest}}You are signed in.{{/if}}
+{{if x => x.count<int> > 2}}Group discount applied.{{/if}}
+```
+
+```text
+Welcome back.
+You are signed in.
+Group discount applied.
+```
+
+## Each
+
+A line for each item in a list:
+
+```txt title="Template"
+{{each city:x => x.cities.Split( ',' )}}- {{city}}
+{{/each}}
+```
+
+```text
+- Terminus
+- Trantor
+- Siwenna
+```
+
+A sorted list, on one line:
+
+```txt title="Template"
+{{x => string.Join( " + ", x.cities.Split( ',' ).Order().Take( 2 ) )}}
+```
+
+```text
+Siwenna + Terminus
+```
+
+## While
+
+```txt title="Template"
+{{i:"1"}}{{while x => x.i<int> <= x.count<int>}}[{{i}}]
+{{i:{{x => x.i<int> + 1}}}}{{/while}}
+```
+
+```text
+[1]
+[2]
+[3]
+```
+
+## Inline values
+
+Set a value for the rest of the template, as text or from an expression:
+
+```txt title="Template"
+{{greeting:"Hello"}}{{shout:{{x => x.first.ToUpper()}}}}{{greeting}}, {{shout}}!
+```
+
+```text
+Hello, HARI!
+```
+
+## Your own methods
+
+```txt title="Template"
+{{x => x.Initial( x.first )}}. {{last}}
+```
+
+```text
+H. Seldon
 ```

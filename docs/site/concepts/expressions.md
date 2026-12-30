@@ -8,9 +8,7 @@ nav_order: 3
 
 # Expressions
 
-**The question:** what if the answer has to be worked out?
-
-Some values can't be looked up. The worker count depends on the cores. The size depends on the cores as well. The peers of a server are all the servers except itself. An expression works them out in the template, next to the text that needs them:
+Some values can't be looked up. They have to be worked out. The worker count depends on the cores. The size depends on the cores as well. The peers of a server are all the servers except itself. An expression works them out in the template, next to the text that needs them:
 
 ```ini title="cluster.template.conf"
 name    = {{x => x.service.ToUpper()}}
@@ -109,7 +107,8 @@ var prices = new Dictionary<string, decimal> { ["small"] = 9.5m, ["large"] = 24m
 
 var options = new TemplateOptions()
     .AddVariable( "plan", "large" )
-    .AddMethod( "Price" ).Expression<string, string>( plan => $"${prices[plan]:0.00}" );
+    .AddMethod( "Price" ).Expression<string, string>(
+        plan => $"${prices[plan]:0.00}" );
 
 var template = "The {{plan}} plan is {{x => x.Price( x.plan )}} a month.";
 
@@ -124,8 +123,7 @@ A method is also the way to use types that expressions don't know, such as `Syst
 
 ## Know before you rely on it
 
-- **The first use is slow, and the rest are fast.** An expression is compiled once, and then kept for the life of the process. The very first one also loads the compiler, so render something small at startup if that matters.
-- **Put changing data in variables.** `{{x => x.count<int> + 1}}` is compiled once, whatever the count is.
+- **An expression is compiled once and then reused.** The first one also loads the compiler. [Performance](performance.html#expressions) explains how to warm up.
 - **An expression sees a value before its tokens are filled in.** If `url` is `https://{{host}}`, then `x.url` is that text.
 - **`x.price<double>` uses the current culture.** Set `CultureInfo.CurrentCulture` if values with a decimal point may be read on a computer that uses commas.
 - **Expressions run with your application's permissions.** [Security](../security/security.html) explains how to limit them.

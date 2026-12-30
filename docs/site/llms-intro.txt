@@ -1,6 +1,6 @@
 # Hyperbee.Templating
 
-> Renders text templates in .NET with layered variables, rich expressions, conditions, loops, inline definitions, and user-defined methods. Use it to generate configuration files per environment, per-machine deployment settings, SQL, scripts, source code and messages. MIT licensed. Targets net11.0, net10.0, and netstandard2.1.
+> A fast, general text templating engine for .NET, with rich expressions, conditions, loops, inline definitions, user-defined methods and layered variables. Use it to generate email and messages, source code, scripts, SQL, reports, and configuration files. MIT licensed. Targets net11.0, net10.0, and netstandard2.1.
 
 - Install: `dotnet add package Hyperbee.Templating`
 - Namespaces: `Hyperbee.Templating.Text` for `Template`, and `Hyperbee.Templating.Configure` for `TemplateOptions`.
@@ -14,6 +14,8 @@
 - Methods: `options.AddMethod( "Shout" ).Expression<string, string>( s => s + "!" )`, then `{{x => x.Shout( x.name )}}`. The result is `object`; cast it to use its members.
 - A missing token is written as `{{Error (1):name}}`. Use `SetIgnoreMissingTokens( true )` or `SetTokenHandler` to change that.
 - Other delimiters: `SetTokenStyle( TokenStyle.PoundBrace )` for `#{name}`, `DollarBrace` for `${name}`, and `SingleBrace` for `{name}`.
+- Files, readers and writers are streamed in 4,096-character blocks. Only the text inside an open `each` or `while` is held in memory.
+- Compared with .NET configuration: `appsettings.json` gives settings to a running .NET app. Templates write text for any reader. Use both by passing `IConfiguration` values to `AddVariables`, with `:` in the keys replaced by `_`.
 - Names contain letters, digits and `_`. For names such as `Database.Host`, call `SetValidator`, and read them in expressions with `x["Database.Host"]`.
 - By default, an expression can do anything the application can, including reading files and environment variables. `AddMethod` and the XS provider are not a sandbox. Values are not encoded, and tokens inside values are rendered.
 
@@ -26,5 +28,5 @@
 - Default value: `{{x => x.TryGetValue( "port", out var port ) ? port : "5432"}}`.
 - Escape for JSON or HTML: register a method that calls `JsonEncodedText.Encode` or `WebUtility.HtmlEncode`.
 - Use services from dependency injection: build `TemplateOptions` in one class, and pass service methods to `AddMethod`. There is no built-in registration. Create new options for each render.
-- Restrict templates: set an `ITokenExpressionProvider` that throws for expressions that are not on an approved list, or for all of them. Then only variables, `{{if name}}`, `{{while name}}` and inline values work. There is no limit on time, so render untrusted templates in a separate process.
+- Restrict templates: set an `ITokenExpressionProvider` that throws, which turns expressions off. Then only variables, `{{if name}}`, `{{while name}}` and inline values work. There is no limit on time, so render untrusted templates in a separate process.
 - User input as a value: refuse text that contains `{` (two values can be joined into a `{{`), then escape it for the output format.

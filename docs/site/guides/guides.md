@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Guides
-description: "Complete Hyperbee.Templating solutions: config per environment, deployment, email, secrets, missing values, SQL, generated code and services."
+description: "Complete Hyperbee.Templating solutions: email, generated code, SQL, config per environment, deployment, secrets, missing values and services."
 has_children: true
 nav_order: 3
 ---
@@ -10,29 +10,26 @@ nav_order: 3
 
 Pick the problem you have. Each guide solves it from start to finish, with code that runs as it is.
 
-## Ship software
+## Write something
 
-- **"We have a config file for each environment, and they don't match."**
-  [Configuration for each environment](environments.html)
-- **"Forty servers, and three of them are special."**
-  [Deploy to many machines](many-machines.html)
-- **"There is a password in our repository."**
-  [Secrets](secrets.html)
-- **"It deployed fine. The connection string was empty."**
-  [Missing values](missing-values.html)
+<div class="hb-links hb-three">
+<a href="messages.html"><strong>Emails and messages</strong>"You have 1 new message(s)." Do better than that.</a>
+<a href="generate-files.html"><strong>Generate scripts and code</strong>You have typed this class nine times today.</a>
+<a href="sql.html"><strong>SQL from embedded resources</strong>The query is built from eleven string concatenations.</a>
+</div>
 
-## Write things for people and programs
+## Configure and deploy
 
-- **"You have 1 new message(s)."**
-  [Emails and messages](messages.html)
-- **"This SQL is built from eleven string concatenations."**
-  [SQL from embedded resources](sql.html)
-- **"I have typed this class nine times today."**
-  [Generate scripts and code](generate-files.html)
+<div class="hb-links">
+<a href="environments.html"><strong>Configuration for each environment</strong>Every environment has its own file, and they don't match.</a>
+<a href="many-machines.html"><strong>Deploy to many machines</strong>Forty servers, and three of them are special.</a>
+<a href="secrets.html"><strong>Secrets</strong>There is a password in the repository.</a>
+<a href="missing-values.html"><strong>Missing values</strong>It deployed fine. The connection string was empty.</a>
+</div>
 
 ## Fit it into your application
 
-- **"The template needs to ask our own code."**
-  [Use your services](dependency-injection.html)
-- **"Other people will edit these templates."**
-  [Security](../security/security.html)
+<div class="hb-links">
+<a href="dependency-injection.html"><strong>Use your services</strong>The template needs to ask your own code.</a>
+<a href="../security/security.html"><strong>Security</strong>Other people will edit these templates.</a>
+</div>

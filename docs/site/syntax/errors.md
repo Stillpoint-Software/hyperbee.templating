@@ -3,7 +3,7 @@ layout: default
 title: Errors
 description: "How Hyperbee.Templating reports problems: error text in the output, TemplateException, and what each message means and how to fix it."
 parent: Reference
-nav_order: 6
+nav_order: 7
 ---
 
 # Errors

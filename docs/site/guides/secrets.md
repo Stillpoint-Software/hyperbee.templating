@@ -3,7 +3,7 @@ layout: default
 title: Secrets
 description: "Fill passwords and API keys into .NET templates from a vault at render time, fetch only the ones used, and mask them in deployment logs."
 parent: Guides
-nav_order: 4
+nav_order: 6
 ---
 
 # Secrets
@@ -16,7 +16,11 @@ The [token handler](../syntax/token-handler.html) is called for each variable or
 
 ```csharp
 // stands in for your vault client
-var vault = new Dictionary<string, string> { ["orders_db"] = "s3cr3t!", ["unused"] = "never read" };
+var vault = new Dictionary<string, string>
+{
+    ["orders_db"] = "s3cr3t!",
+    ["unused"] = "never read"
+};
 
 var options = new TemplateOptions()
     .AddVariable( "connection", "User=orders;Password={{secret_orders_db}}" )
@@ -51,7 +55,8 @@ var vault = new Dictionary<string, string> { ["api_key"] = "abc123" };
 
 var options = new TemplateOptions()
     .AddMethod( "Secret" ).Expression<string, string>( name => vault[name] )
-    .AddMethod( "Base64" ).Expression<string, string>( value => Convert.ToBase64String( Encoding.UTF8.GetBytes( value ) ) );
+    .AddMethod( "Base64" ).Expression<string, string>(
+        value => Convert.ToBase64String( Encoding.UTF8.GetBytes( value ) ) );
 
 var template = """key: {{x => x.Base64( (string) x.Secret( "api_key" ) )}}""";
 
@@ -85,7 +90,8 @@ var options = new TemplateOptions()
 
 var config = Template.Render( "user=orders password={{secret_orders_db}}", options );
 
-var log = used.Aggregate( config, ( text, secret ) => text.Replace( secret, "****" ) );
+var log = used.Aggregate( config,
+    ( text, secret ) => text.Replace( secret, "****" ) );
 
 Console.WriteLine( log );
 ```
@@ -96,7 +102,4 @@ user=orders password=****
 
 You can also render the same template twice: once with the vault for the file, and once with a handler that always supplies `****` for the log.
 
-## Next
-
-- If other people write the templates, supply only [secrets that they may read](../security/security.html#best-practices).
-- A password that contains `{{` would be read as a token. [Choose another token style](../security/text.html#passwords-with-braces).
+A password can contain braces, and would then be read as a token. [Choose a token style](../security/text.html#passwords-with-braces) that rules this out.

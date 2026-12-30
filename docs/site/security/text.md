@@ -67,8 +67,10 @@ using System.Text.Json;
 var options = new TemplateOptions()
     .AddVariable( "path", @"C:\apps\orders" )
     .AddVariable( "title", "Orders <new> & returns" )
-    .AddMethod( "Json" ).Expression<string, string>( text => JsonEncodedText.Encode( text ).ToString() )
-    .AddMethod( "Html" ).Expression<string, string>( text => WebUtility.HtmlEncode( text ) );
+    .AddMethod( "Json" ).Expression<string, string>(
+        text => JsonEncodedText.Encode( text ).ToString() )
+    .AddMethod( "Html" ).Expression<string, string>(
+        text => WebUtility.HtmlEncode( text ) );
 
 var template =
     """

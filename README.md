@@ -1,6 +1,6 @@
 # Hyperbee.Templating
 
-`Hyperbee.Templating` renders text templates in .NET. Templates can use variables, rich expressions, conditions, loops, and your own methods. Variables can refer to each other and come in layers, so one set of templates can produce the right configuration files, scripts, SQL or messages for every environment and machine.
+`Hyperbee.Templating` is a fast text templating engine for .NET. Templates can use variables, rich expressions, conditions, loops, and your own methods. Use it to write emails, source code, scripts, SQL, reports and configuration files.
 
 ```
 dotnet add package Hyperbee.Templating
@@ -29,23 +29,23 @@ Targets `net11.0`, `net10.0`, and `netstandard2.1`. MIT licensed. [Read the docu
 
 ## What it does well
 
-- **[Layered variables](https://stillpoint-software.github.io/hyperbee.templating/concepts/scopes.html).** Stack defaults, environment, role and machine, and write down only the differences.
+- **[Fast, at any size](https://stillpoint-software.github.io/hyperbee.templating/concepts/performance.html).** A short message renders in about 3 microseconds. Files and streams are read and written a piece at a time.
 - **[Rich expressions](https://stillpoint-software.github.io/hyperbee.templating/concepts/expressions.html).** Calculate, choose, search lists and format values, with typed variables.
 - **[Your own methods](https://stillpoint-software.github.io/hyperbee.templating/guides/dependency-injection.html).** Templates can call your services, and you decide which ones.
+- **[Layered variables](https://stillpoint-software.github.io/hyperbee.templating/concepts/scopes.html).** Values can build on each other, and you can override them for one environment, customer or machine.
 - **[A say in every value](https://stillpoint-software.github.io/hyperbee.templating/syntax/token-handler.html).** Fetch secrets, stop on missing values, or mask output.
-- **Files and streams.** Templates of any size are rendered as they are read.
+- **[Delimiters that fit the file](https://stillpoint-software.github.io/hyperbee.templating/syntax/tokens.html#token-delimiters).** Choose `{{ }}`, `${ }`, `#{ }` or `{ }`.
 
-By default, an expression can do anything your application can, and values are written without encoding. [Security](https://stillpoint-software.github.io/hyperbee.templating/security/security.html) shows how to limit expressions, handle text from other people, and escape output.
+By default, an expression can do anything your application can, and values are written without encoding. [Security](https://stillpoint-software.github.io/hyperbee.templating/security/security.html) shows how to limit templates, handle text from other people, and escape output.
 
 ## Guides
 
-- [Configuration for each environment](https://stillpoint-software.github.io/hyperbee.templating/guides/environments.html)
-- [Deploy to many machines](https://stillpoint-software.github.io/hyperbee.templating/guides/many-machines.html)
 - [Emails and messages](https://stillpoint-software.github.io/hyperbee.templating/guides/messages.html)
-- [Secrets](https://stillpoint-software.github.io/hyperbee.templating/guides/secrets.html)
-- [Missing values](https://stillpoint-software.github.io/hyperbee.templating/guides/missing-values.html)
-- [SQL from embedded resources](https://stillpoint-software.github.io/hyperbee.templating/guides/sql.html)
 - [Generate scripts and code](https://stillpoint-software.github.io/hyperbee.templating/guides/generate-files.html)
+- [SQL from embedded resources](https://stillpoint-software.github.io/hyperbee.templating/guides/sql.html)
+- [Configuration for each environment](https://stillpoint-software.github.io/hyperbee.templating/guides/environments.html), and [how it differs from appsettings.json](https://stillpoint-software.github.io/hyperbee.templating/concepts/configuration.html)
+- [Deploy to many machines](https://stillpoint-software.github.io/hyperbee.templating/guides/many-machines.html)
+- [Secrets](https://stillpoint-software.github.io/hyperbee.templating/guides/secrets.html) and [missing values](https://stillpoint-software.github.io/hyperbee.templating/guides/missing-values.html)
 - [Use your services](https://stillpoint-software.github.io/hyperbee.templating/guides/dependency-injection.html), with dependency injection
 
 ## Packages

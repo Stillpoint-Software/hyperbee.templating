@@ -1,12 +1,12 @@
 ---
 layout: default
 title: Text templates for .NET
-description: "Text templates for .NET with layered variables, rich expressions, conditions and loops. Generate config files, scripts, SQL, email and code from one template."
+description: "Fast text templates for .NET: rich expressions, conditions, loops, your own methods and streaming files. Write email, code, SQL, reports and config."
 nav_order: 1
 tableOfContents: false
 hero:
-  title: One template. Every environment.
-  tagline: Write the file once. Layer in what changes for staging, for production, or for a single machine. Hyperbee.Templating works out the rest.
+  title: Text templates for .NET
+  tagline: Write the text the way it should look. Add your data, real expressions and your own methods. Get emails, code, SQL, reports and config files, fast and at any size.
   image:
     alt: Hyperbee logo
     light: ../starlight/src/assets/hyperbee-light.svg
@@ -15,148 +15,103 @@ hero:
     - text: Get started
       link: getting-started.html
       icon: right-arrow
-    - text: See what you can build
+    - text: Browse the guides
       link: guides/guides.html
       variant: minimal
 ---
 
-<p class="hb-lead">It starts with one config file. Then staging needs a different host, production needs more workers, and one server needs its own port. Soon there are twelve copies, and nobody is sure which one is right.</p>
+A template looks like the text you want, with tokens where the text changes:
 
-Keep one file instead:
+```txt title="Template"
+Hi {{name}},
 
-```ini title="orders.template.conf"
-database = {{database}}
-workers  = {{x => x.cores<int> * 2}}
-logging  = {{if production}}warning{{else}}debug{{/if}}
+You left {{count}} {{x => x.count<int> == 1 ? "book" : "books"}} in your cart:
+{{each id:x => x.books.Split( ',' )}}  * {{x => x.Title( x.id )}}
+{{/each}}{{if member}}As a member, you pay no shipping.{{/if}}
 ```
 
-<div class="hb-columns">
+```text
+Hi Ada,
 
-```ini title="orders.dev.conf"
-database = localhost/orders_dev
-workers  = 4
-logging  = debug
+You left 2 books in your cart:
+  * The Night Train
+  * Salt & Honey
+As a member, you pay no shipping.
 ```
 
-```ini title="orders.prod.conf"
-database = db.internal/orders_prod
-workers  = 32
-logging  = warning
-```
+Those few lines use a variable, an expression, a loop, a condition, and a method from your own code. There is not much more to learn. [Build your first template](getting-started.html)
 
-</div>
+## Small, fast and capable
 
-## Change one value, and the rest follows
-
-Variables come in layers. Each layer says only what is different, and the highest one wins.
-
-<div class="hb-layers">
-<div><span>web2</span><span></span><span class="wins">cores = 32</span><span></span></div>
-<div><span>production</span><span class="wins">host = db.internal</span><span>cores = 16</span><span class="wins">env = prod</span></div>
-<div><span>defaults</span><span>host = localhost</span><span>cores = 2</span><span>env = dev</span></div>
-<div class="result"><span>web2 gets</span><span>db.internal</span><span>32</span><span>prod</span></div>
-</div>
-
-Values can be built from other values. Write `database` once, as `{{host}}/orders_{{env}}`, and it is right on every machine, including the ones you add next year.
-
-[See how layers work](concepts/scopes.html)
-
-## Expressions that do real work
-
-A template can do more than insert a value. It can calculate, choose, search and format.
-
-<div class="hb-columns">
-
-```txt title="Calculate"
-{{x => x.price<decimal> * x.qty<int>}}
-```
-
-```txt title="Choose"
-{{x => x.cores<int> > 8 ? "L" : "S"}}
-```
-
-```txt title="Repeat"
-{{each s:x => x.servers.Split( ',' )}}
-backup {{s}}
-{{/each}}
-```
-
-```txt title="Call your own code"
-{{x => x.Price( x.plan )}}
-```
-
-</div>
-
-[See what expressions can do](concepts/expressions.html)
-
-## What will you build?
-
-<div class="hb-cards">
+<div class="hb-facts">
 <div>
 
-**Config for every environment**
+Fast
 
-One `appsettings.json` template for development, staging and production.
-
-[Configure environments](guides/environments.html)
+A short message renders in about 3 microseconds. Expressions are compiled once and then reused.
 
 </div>
 <div>
 
-**A deployment tool**
+Any size
 
-Defaults, environment, role and machine, resolved for each server.
-
-[Deploy to many machines](guides/many-machines.html)
+Files are read and written a piece at a time. A 100 MB template needed 15 MB of extra memory.
 
 </div>
 <div>
 
-**Email people want to read**
+Rich expressions
 
-Receipts and alerts with loops, plurals and safe HTML.
-
-[Write emails and messages](guides/messages.html)
+Calculate, compare, format, and query lists, with typed values, right where the text needs them.
 
 </div>
 <div>
 
-**SQL you can review**
+Your own methods
 
-Real `.sql` files with optional filters, and no string building.
-
-[Build SQL](guides/sql.html)
+Templates can call your code. Offer a price list, a formatter, or any service you have.
 
 </div>
 <div>
 
-**Code that writes code**
+Values that build on values
 
-Classes, scripts and project files from a small model.
-
-[Generate code](guides/generate-files.html)
+Define a host name once and use it in ten other values. Layer the overrides on top.
 
 </div>
 <div>
 
-**Secrets that stay secret**
+Fits any file
 
-Passwords fetched from your vault at the moment they are needed.
-
-[Use a vault](guides/secrets.html)
+Pick the delimiters: `{{ }}`, `${ }`, `#{ }` or `{ }`. Your file keeps its own syntax.
 
 </div>
 </div>
 
-## You decide what a template can do
+The speed and memory were measured. See [the numbers and the conditions](concepts/performance.html).
 
-- **Offer your own methods.** Each set of options has its own, so different templates can call different things.
-- **Turn expressions off**, or allow only the ones you have approved.
-- **Check every value** before it is written: supply it, mask it, or stop the render.
+## What people write with it
 
-By default, an expression can do whatever your application can, so start with templates you trust. [Security](security/security.html) shows how to set the limits.
+<div class="hb-links">
+<a href="guides/messages.html"><strong>Emails and messages</strong>Receipts, alerts and reminders with loops, plurals and safe HTML.</a>
+<a href="guides/generate-files.html"><strong>Code and scripts</strong>Classes, project files and shell scripts from a small model.</a>
+<a href="guides/sql.html"><strong>SQL</strong>Real .sql files with optional filters and sorting.</a>
+<a href="guides/environments.html"><strong>Config files</strong>One nginx.conf or .env template for every environment.</a>
+<a href="guides/many-machines.html"><strong>Deployments</strong>Settings for each server from defaults, role and machine.</a>
+<a href="guides/dependency-injection.html"><strong>Anything your app knows</strong>Templates that call your own services.</a>
+</div>
 
-## Try it
+## Isn't this what appsettings.json does?
+
+No, and the two work well together. .NET configuration **gives settings to a running .NET application**. Templating **writes text**, for anyone and anything: a customer, a web server, a database, a compiler.
+
+If your own app needs a different value in production, `appsettings.Production.json` does that. When you need an `nginx.conf`, a welcome email or a generated class, you need text with your values in it, and often some logic. You can even [fill a template from your configuration](concepts/configuration.html).
+
+## Know what a template can do
+
+An expression can do what your application can, so use templates that you trust. You can also turn expressions off, choose the methods a template can call, and check every value before it is written. [Read about security](security/security.html)
+
+## Install
 
 ```bash
 dotnet add package Hyperbee.Templating
@@ -166,22 +121,13 @@ dotnet add package Hyperbee.Templating
 using Hyperbee.Templating.Configure;
 using Hyperbee.Templating.Text;
 
-var options = new TemplateOptions()
-    .AddVariable( "name", "Ada" )
-    .AddVariable( "count", "3" );
+var options = new TemplateOptions().AddVariable( "name", "Ada" );
 
-var template =
-    """
-    Hi {{name}}, you have {{count}} new
-    {{x => x.count<int> == 1 ? "order" : "orders"}}.
-    """;
-
-Console.WriteLine( Template.Render( template, options ) );
+Console.WriteLine( Template.Render( "Hello {{name}}!", options ) );
 ```
 
 ```text
-Hi Ada, you have 3 new
-orders.
+Hello Ada!
 ```
 
-It runs on .NET 8 and later, and is MIT licensed. [Get started](getting-started.html), read the [source](https://github.com/Stillpoint-Software/hyperbee.templating), or [contribute](https://github.com/Stillpoint-Software/.github/blob/main/.github/CONTRIBUTING.md). This site is built with [Starlight](https://starlight.astro.build/).
+It targets .NET 10, .NET 11 and .NET Standard 2.1, under the MIT license. The [source is on GitHub](https://github.com/Stillpoint-Software/hyperbee.templating), and [contributions are welcome](https://github.com/Stillpoint-Software/.github/blob/main/.github/CONTRIBUTING.md). This site is built with [Starlight](https://starlight.astro.build/).

@@ -3,7 +3,7 @@ layout: default
 title: Generate scripts and code
 description: "Generate C# classes, shell scripts and other source files in .NET from a text template, with loops, lookups and control over blank lines."
 parent: Guides
-nav_order: 7
+nav_order: 2
 ---
 
 # Generate scripts and code
@@ -13,7 +13,12 @@ Some code is only typing: a class for each table, a script for each service, a p
 ## Generate a class
 
 ```csharp
-var columns = new Dictionary<string, string> { ["Id"] = "int", ["Total"] = "decimal", ["Note"] = "string?" };
+var columns = new Dictionary<string, string> 
+{
+    ["Id"] = "int",
+    ["Total"] = "decimal",
+    ["Note"] = "string?"
+};
 
 var options = new TemplateOptions()
     .AddVariable( "name", "Order" )
@@ -24,7 +29,7 @@ var template =
     """
     public class {{name}}
     {
-    {{each column:x => x.columns.Split( ',' )}}    public {{x => x.TypeOf( x.column )}} {{column}} { get; set; }
+    {{each c:x => x.columns.Split( ',' )}}    public {{x => x.TypeOf( x.c )}} {{c}} { get; set; }
     {{/each}}}
     """;
 
@@ -48,12 +53,12 @@ Statements write nothing themselves, but the line breaks around them are part of
 
 ## Separate items
 
-Write a separator before every item except the first:
+A comma goes between items, but not after the last one. When an item needs nothing but its own text, join them:
 
 ```csharp
 var options = new TemplateOptions().AddVariable( "names", "id,total,note" );
 
-var template = """insert into orders ({{each n:x => x.names.Split( ',' )}}{{if x => x.n != x.names.Split( ',' )[0]}}, {{/if}}{{n}}{{/each}})""";
+var template = """insert into orders ({{x => x.names.Replace( ",", ", " )}})""";
 
 Console.WriteLine( Template.Render( template, options ) );
 ```
@@ -62,7 +67,24 @@ Console.WriteLine( Template.Render( template, options ) );
 insert into orders (id, total, note)
 ```
 
-When an item needs no logic of its own, joining them is shorter: `{{x => string.Join( ", ", x.names.Split( ',' ) )}}`.
+When an item needs more than that, write the separator in front of every item except the first:
+
+```csharp
+var options = new TemplateOptions()
+    .AddVariable( "names", "id,total,note" )
+    .AddVariable( "sep", "" );
+
+var template =
+    """
+    set {{each n:x => x.names.Split( ',' )}}{{sep}}{{n}} = @{{n}}{{sep:", "}}{{/each}}
+    """;
+
+Console.WriteLine( Template.Render( template, options ) );
+```
+
+```text
+set id = @id, total = @total, note = @note
+```
 
 ## Count with while
 
@@ -71,13 +93,19 @@ var options = new TemplateOptions()
     .AddVariable( "i", "1" )
     .AddVariable( "count", "3" );
 
-var template = "{{while x => x.i<int> <= x.count<int>}}node{{i}} {{i:{{x => x.i<int> + 1}}}}{{/while}}";
+var template =
+    """
+    {{while x => x.i<int> <= x.count<int>}}node{{i}}
+    {{i:{{x => x.i<int> + 1}}}}{{/while}}
+    """;
 
 Console.WriteLine( Template.Render( template, options ) );
 ```
 
 ```text
-node1 node2 node3 
+node1
+node2
+node3
 ```
 
 ## Choose delimiters for the target language

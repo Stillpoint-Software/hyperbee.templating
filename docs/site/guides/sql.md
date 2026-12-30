@@ -3,7 +3,7 @@ layout: default
 title: SQL from embedded resources
 description: "Keep SQL in .sql files embedded in your .NET assembly, and use template conditions for optional filters, sorting and table names."
 parent: Guides
-nav_order: 6
+nav_order: 3
 ---
 
 # SQL from embedded resources
@@ -54,9 +54,11 @@ using MyApp.Queries;
 
 var queries = new ResourceProvider<QueryLocator>();
 
-var sql = queries.GetParameterizedResource( "FindOrders.sql", ResourceOptions.Create()
+var parameters = ResourceOptions.Create()
     .Parameter( "schema", "sales" )
-    .Parameter( "since", "true" ) );
+    .Parameter( "since", "true" );
+
+var sql = queries.GetParameterizedResource( "FindOrders.sql", parameters );
 
 Console.WriteLine( sql );
 ```

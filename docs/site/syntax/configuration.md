@@ -3,32 +3,50 @@ layout: default
 title: Options
 description: "Set variables, methods, token styles, missing token handling, and the expression provider with TemplateOptions in Hyperbee.Templating."
 parent: Reference
-nav_order: 2
+nav_order: 5
 ---
 
 # Options
 
-You pass a `TemplateOptions` object to `Template.Render`. Set its properties, or call the methods below, which can be chained.
+You pass a `TemplateOptions` object to `Template.Render`. Its methods can be chained:
 
-| Method | Description |
-|--------|-------------|
-| `AddVariable(string key, string value)` | Adds a single variable, or replaces it. |
-| `AddVariables(IEnumerable<KeyValuePair<string, string>> variables)` | Adds the variables from a dictionary or another collection. Throws if a name already exists. |
-| `AddVariables(object variableObject)` | Adds a variable for each public property or field that is a string or a primitive type, such as `int` or `bool`. |
-| `AddMethod(string name)` | Starts a method. Follow it with `.Expression<TInput, TOutput>( ... )`. |
-| `SetTokenStyle(TokenStyle tokenStyle)` | Sets the [token style](tokens.html#token-delimiters). |
-| `SetValidator(KeyValidator validator)` | Sets a function that decides which token names are valid. |
-| `SetMaxTokenDepth(int maxTokenDepth)` | Sets how deep token values can be nested. The default is 20. |
-| `SetIgnoreMissingTokens(bool ignoreMissingTokens)` | Leaves missing tokens out of the output, instead of writing an error. |
-| `SetTokenHandler(Action<TemplateParser, TemplateEventArgs> tokenHandler)` | Sets a function that can change what each token writes. See [Token handler](token-handler.html). |
-| `SetTokenExpressionProvider(ITokenExpressionProvider expressionProvider)` | Sets the engine that compiles expressions. See [XS expressions](#xs-expressions). |
-| `SetSubstituteEnvironmentVariables(bool substituteEnvironmentVariables)` | Looks up missing variables in the environment, for a token handler to use. |
+```csharp
+var options = new TemplateOptions()
+    .AddVariable( "name", "Ada" )
+    .AddMethod( "Shout" ).Expression<string, string>( text => text.ToUpper() + "!" )
+    .SetIgnoreMissingTokens( true );
+
+var template = "Hi {{x => x.Shout( x.name )}}{{missing}}";
+
+Console.WriteLine( Template.Render( template, options ) );
+```
+
+```text
+Hi ADA!
+```
+
+## Variables and methods
+
+| Method | What it does |
+|--------|--------------|
+| `AddVariable( name, value )` | Adds a variable, or replaces it. |
+| `AddVariables( dictionary )` | Adds every pair in a dictionary or another collection. Throws if a name already exists. |
+| `AddVariables( object )` | Adds the public properties and fields that are strings or primitive types, such as `int` and `bool`. |
+| `AddMethod( name )` | Starts a [method](methods.html). Follow it with `.Expression<...>( ... )`. |
 
 To use your own dictionary, such as one with [scopes](../concepts/scopes.html), pass it to the constructor: `new TemplateOptions( variables )`.
 
-By default, a token name starts with a letter and contains only letters, digits, and underscores. It can end with an index, such as `people[0]`.
+## Behavior
 
-`SetSubstituteEnvironmentVariables` offers the value to the [token handler](token-handler.html#environment-variables), which decides whether to use it.
+| Method | What it sets | Default |
+|--------|--------------|---------|
+| `SetTokenStyle` | The [delimiters](tokens.html#token-delimiters) around a token. | `{{ }}` |
+| `SetIgnoreMissingTokens` | Whether to leave out a [missing value](../guides/missing-values.html), instead of writing an error. | `false` |
+| `SetTokenHandler` | A function that sees each value before it is written. See [Token handler](token-handler.html). | None |
+| `SetSubstituteEnvironmentVariables` | Whether to look up missing names in the environment. A [token handler](token-handler.html#environment-variables) decides if the value is used. | `false` |
+| `SetValidator` | Which [names](../concepts/variables.html#names) are valid. | Letters, digits and `_` |
+| `SetMaxTokenDepth` | How deep values can be nested in each other. | 20 |
+| `SetTokenExpressionProvider` | The engine that compiles expressions. | C# syntax |
 
 ## XS expressions
 
@@ -42,12 +60,14 @@ dotnet add package Hyperbee.Templating.Provider.XS
 using Hyperbee.Templating.Provider.XS.Compiler;
 
 var options = new TemplateOptions()
-    .AddVariable("name", "me")
-    .SetTokenExpressionProvider(new XsTokenExpressionProvider());
+    .AddVariable( "name", "me" )
+    .SetTokenExpressionProvider( new XsTokenExpressionProvider() );
 
-var result = Template.Render("hello {{x => x.name.ToUpper()}}.", options);
-
-Console.WriteLine(result); // Output: hello ME.
+Console.WriteLine( Template.Render( "hello {{x => x.name.ToUpper()}}.", options ) );
 ```
 
-Create the provider once and share it, because it keeps the expressions it has compiled. To write your own provider, for example to [decide which expressions may run](../security/limits.html), implement `ITokenExpressionProvider`.
+```text
+hello ME.
+```
+
+Create the provider once and share it, because it keeps the expressions it has compiled. To write your own provider, for example to [turn expressions off](../security/limits.html#turn-expressions-off), implement `ITokenExpressionProvider`.

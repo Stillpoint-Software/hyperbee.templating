@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Limit what a template can do
-description: "Control .NET template expressions: choose which methods are visible, allow only approved expressions, turn them off, and check every value."
+description: "Control what .NET text templates can do: choose which methods are visible, turn expressions off, check every value, and limit time and memory."
 parent: Security
 nav_order: 1
 ---
@@ -13,7 +13,6 @@ Use these controls together. Each one covers something that the others don't.
 | Control | Decides | Doesn't cover |
 |---------|---------|---------------|
 | [Methods](#choose-which-methods-are-visible) | Which of your methods a template can call | .NET types, such as `File` |
-| [Approved expressions](#allow-only-approved-expressions) | Which expressions run at all | What the approved ones do |
 | [No expressions](#turn-expressions-off) | That no code runs | Endless loops, and reading your variables |
 | [Token handler](#check-every-value) | Which values are written | Values that an expression reads |
 | [A separate process](#limit-time-and-memory) | How much time and memory a render gets | Nothing else on this list |
@@ -41,60 +40,11 @@ $11.50
 {{Error (1):Failed to invoke method 'Cost'.}}
 ```
 
-This keeps honest templates tidy. To stop a template from going around your methods, add one of the next two.
-
-## Allow only approved expressions
-
-The library asks an `ITokenExpressionProvider` to compile each expression. Put your own in front of the default one, and it decides what gets through:
-
-```csharp
-using Hyperbee.Templating.Compiler;
-
-var approved = new HashSet<string>
-{
-    "x => x.name.ToUpper()",
-    "x => x.cores<int> * 2"
-};
-
-var options = new TemplateOptions()
-    .AddVariable( "name", "orders" )
-    .AddVariable( "cores", "8" );
-
-options.SetTokenExpressionProvider(
-    new ApprovedExpressions( options.TokenExpressionProvider, approved ) );
-
-var good = "{{x => x.name.ToUpper()}}: {{x => x.cores<int> * 2}}";
-var bad = """{{x => System.IO.File.ReadAllText( "keys" )}}""";
-
-Console.WriteLine( Template.Render( good, options ) );
-Console.WriteLine( Template.Render( bad, options ) );
-
-public class ApprovedExpressions(
-    ITokenExpressionProvider inner,
-    ISet<string> approved ) : ITokenExpressionProvider
-{
-    public TokenExpression GetTokenExpression( string expression, MemberDictionary members )
-    {
-        if ( !approved.Contains( expression ) )
-            throw new NotSupportedException( "This expression is not approved." );
-
-        return inner.GetTokenExpression( expression, members );
-    }
-}
-```
-
-```text
-ORDERS: 16
-{{Error (1):This expression is not approved.}}
-```
-
-An expression is approved by its exact text. People can move approved expressions around, change the words between them and edit the values, but they can't write a new one. It works for conditions and loops as well.
-
-Don't try to approve expressions by searching for forbidden words. There are too many ways to write the same thing.
+This keeps honest templates tidy. It doesn't stop a template from going around your methods and using .NET directly. For that, turn expressions off.
 
 ## Turn expressions off
 
-When a provider refuses everything, only variables, simple conditions and inline values are left. No code from the template runs:
+The library asks an `ITokenExpressionProvider` to compile each expression. Supply one that refuses, and only variables, simple conditions and inline values are left. No code from the template runs:
 
 ```csharp
 using Hyperbee.Templating.Compiler;
@@ -109,7 +59,9 @@ var options = new TemplateOptions()
             throw new InvalidOperationException( $"Token {args.Id} is not allowed." );
     } );
 
-Console.WriteLine( Template.Render( "Hello {{name}}.{{if vip}} Welcome back!{{/if}}", options ) );
+var template = "Hello {{name}}.{{if vip}} Welcome back!{{/if}}";
+
+Console.WriteLine( Template.Render( template, options ) );
 
 try
 {
@@ -122,8 +74,10 @@ catch ( TemplateException ex )
 
 public class NoExpressions : ITokenExpressionProvider
 {
-    public TokenExpression GetTokenExpression( string expression, MemberDictionary members ) =>
+    public TokenExpression GetTokenExpression( string text, MemberDictionary members )
+    {
         throw new NotSupportedException( "Expressions are turned off." );
+    }
 }
 ```
 
@@ -139,7 +93,7 @@ The handler turns a refused expression into an exception. Without it, the render
 The [token handler](../syntax/token-handler.html) runs just before a value is written. Here it allows a short list of names:
 
 ```csharp
-var allowed = new HashSet<string>( StringComparer.OrdinalIgnoreCase ) { "name", "city" };
+var allowed = new HashSet<string> { "name", "city" };
 
 var options = new TemplateOptions()
     .AddVariable( "name", "Ada" )

@@ -3,7 +3,7 @@ layout: default
 title: Missing values
 description: "Find undefined variables in .NET templates: fail the render, list every missing name at once, supply defaults, or leave tokens out."
 parent: Guides
-nav_order: 5
+nav_order: 7
 ---
 
 # Missing values
@@ -33,7 +33,7 @@ var options = new TemplateOptions()
     .SetTokenHandler( ( _, args ) =>
     {
         if ( args.UnknownToken )
-            throw new InvalidOperationException( $"No value for '{args.Name}' (token {args.Id})." );
+            throw new InvalidOperationException( $"No value for '{args.Name}'." );
     } );
 
 try
@@ -47,7 +47,7 @@ catch ( TemplateException ex )
 ```
 
 ```text
-No value for 'host' (token 1).
+No value for 'host'.
 ```
 
 The handler also sees an expression that failed, for example because it reads a missing variable. `UnknownToken` is true and `Name` is empty, because an expression has no name.
@@ -66,7 +66,7 @@ var options = new TemplateOptions()
         if ( !args.UnknownToken )
             return;
 
-        missing.Add( args.Name.Length > 0 ? args.Name : $"expression in token {args.Id}" );
+        missing.Add( args.Name.Length > 0 ? args.Name : $"token {args.Id}" );
         args.Action = TokenAction.Ignore;
     } );
 

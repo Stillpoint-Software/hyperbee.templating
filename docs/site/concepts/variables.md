@@ -8,8 +8,6 @@ nav_order: 1
 
 # Variables
 
-**The question:** how do I stop writing the same host name in nine places?
-
 The host name of your database is in the connection string, the health check, the backup script and the dashboard link. When it changes, you find eight of them.
 
 So write it once, and build the rest from it:
@@ -128,5 +126,3 @@ db.internal:5432
 ```
 
 A colon can't be part of a name, because `{{name:"value"}}` sets a value.
-
-**Next:** every fact is now in one place. [Scopes](scopes.html) let production have different facts.

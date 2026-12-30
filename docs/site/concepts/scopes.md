@@ -8,9 +8,9 @@ nav_order: 2
 
 # Scopes
 
-**The question:** how do I change one fact for production only?
+One value has to be different in production, or for one customer. Copying all the settings works, until the copies drift apart.
 
-Copying the settings works, until the copies drift apart. A scope is a layer of variables on top of the others. It holds only what is different, and the highest layer that has a value wins.
+A scope is a layer of variables on top of the others. It holds only what is different, and the highest layer that has a value wins.
 
 ```csharp
 using Hyperbee.Collections;
@@ -80,7 +80,8 @@ variables.Push( "production", new Dictionary<string, string>
 
 foreach ( var name in new[] { "host", "port" } )
 {
-    var layer = variables.Nodes().First( node => node.Dictionary.ContainsKey( name ) );
+    var layer = variables.Nodes()
+        .First( node => node.Dictionary.ContainsKey( name ) );
     Console.WriteLine( $"{name} = {variables[name]}, from {layer.Name}" );
 }
 ```
@@ -158,9 +159,15 @@ green
 blue
 ```
 
-## Two habits that help
+## Lists and names
 
-- **Keep a list in one variable**, such as `servers = web1,web2`. A higher layer then replaces the whole list. Avoid looping over the variables themselves: that visits every layer, including values that have been overridden, in no fixed order.
-- **Ignore case when names come from people.** Create the dictionary with `new LinkedDictionary<string, string>( StringComparer.OrdinalIgnoreCase )`, and `Host` and `host` are the same name.
+Keep a list in one variable, such as `servers = web1,web2`. A higher layer then replaces the whole list. Avoid looping over the variables themselves: that visits every layer, including values that have been overridden, in no fixed order.
 
-**Next:** layers supply facts. [Expressions](expressions.html) turn facts into decisions.
+If the names come from people, ignore their case. With this dictionary, `Host` and `host` are the same name:
+
+```csharp
+using Hyperbee.Collections;
+
+var variables = new LinkedDictionary<string, string>(
+    StringComparer.OrdinalIgnoreCase );
+```

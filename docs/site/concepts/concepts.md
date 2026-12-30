@@ -8,23 +8,30 @@ nav_order: 2
 
 # How it works
 
-This section explains the ideas behind the library, so that you can predict what a template will do. If you would rather start from working code, go to the [guides](../guides/guides.html) and come back when something surprises you.
+These pages explain the ideas behind the library, so that you can predict what a template will do. If you would rather start from working code, go to the [guides](../guides/guides.html) and come back when something surprises you.
 
-There are three ideas. Each page answers one question, and uses the answer from the page before it:
+Read the first three in order, because each one builds on the one before it.
 
-| Read | To answer | Afterwards you can |
-|------|-----------|--------------------|
-| 1. [Variables](variables.html) | How do I stop writing the same host name in nine places? | Build every value from a few facts. |
-| 2. [Scopes](scopes.html) | How do I change one of those facts for production only? | Serve any number of environments and machines from one set of files. |
-| 3. [Expressions](expressions.html) | What if the answer has to be worked out? | Calculate, choose, loop and call your own code. |
+<div class="hb-links hb-three">
+<a href="variables.html"><strong>1. Variables</strong>Write each fact once, and build the other values from it.</a>
+<a href="scopes.html"><strong>2. Scopes</strong>Change a fact for one environment, customer or machine.</a>
+<a href="expressions.html"><strong>3. Expressions</strong>Calculate, choose, loop, and call your own code.</a>
+</div>
+
+The other two stand on their own:
+
+<div class="hb-links">
+<a href="performance.html"><strong>Performance</strong>Measured speed and memory, and how streaming works.</a>
+<a href="configuration.html"><strong>Templates and .NET configuration</strong>How this differs from appsettings.json, and how to use both.</a>
+</div>
 
 ## What happens when you render
 
-Everything on those pages comes from one loop. The library reads the template from start to end. When it finds a token, it gets the value and looks **inside that value for more tokens** before it writes anything.
+The library reads the template from start to end. When it finds a token, it gets the value and looks **inside that value for more tokens** before it writes anything.
 
 Take a template that contains only `{{database}}`, and these variables:
 
-```text
+```txt title="Variables"
 database = {{host}}/orders_{{env}}
 host     = db.internal
 env      = prod
@@ -44,5 +51,3 @@ The result is `db.internal/orders_prod`.
 Notice when the work happens: `{{host}}` was looked up **at the moment it was needed**, not when `database` was defined. That one decision is why a change to `host` reaches everything that uses it, and it is what makes [scopes](scopes.html) work.
 
 It also means that a value is never only text. If it contains a token, the token runs, so [be careful whose text you put in a variable](../security/text.html).
-
-**Start here:** [Variables](variables.html)

@@ -10,42 +10,40 @@ nav_order: 3
 
 This page covers which values count as true, and how to change the delimiters around a token. For the tokens themselves, see [Syntax](overview.html).
 
-## Truthy Tokens
+## Truthy tokens
 
-When a variable token is used as a condition, its value counts as `true` or `false` according to the following rules.
+A condition can be a variable on its own, as in `{{if vip}}`. These values count as false:
 
-- **Falsy Values**: The following values are considered falsy:
-   - If the identifier does not exist
-   - `null`
-   - An empty string, or only white space
-   - The strings `"False"`, `"No"`, `"Off"`, and `"0"` (case-insensitive)
+| Value | Note |
+|-------|------|
+| No such variable | It doesn't have to be defined. |
+| Empty, or only spaces | |
+| `false`, `no`, `off`, `0` | Upper or lower case. |
 
-- **Truthy Values**: Any value that is not falsy is considered truthy. This includes non-empty strings 
-  and any string that does not match the falsy values listed above.
+Everything else counts as true, including `true`, `yes`, `1` and any other text.
 
-## Token Delimiters
+## Token delimiters
 
-By default, tokens are enclosed in double curly braces (`{{` and `}}`). The delimiters can be customized
-by setting `TokenStyle` on `TemplateOptions`:
+A token is written between `{{` and `}}`. If your text already uses those, set another style:
 
 ```csharp
 var options = new TemplateOptions()
     .AddVariable( "name", "me" )
     .SetTokenStyle( TokenStyle.DollarBrace );
 
-var result = Template.Render( "hello ${name}.", options );
-
-Console.WriteLine( result ); // Output: hello me.
+Console.WriteLine( Template.Render( "hello ${name}.", options ) );
 ```
 
-The available token styles are:
+```text
+hello me.
+```
 
-| Token Style | Description    | Usage            |
-| ----------- | -------------- | ---------------- |
-| SingleBrace | `{` and `}`    | `{identifier}` |
-| DoubleBrace | `{{` and `}}`  | `{{identifier}}` |
-| PoundBrace  | `#{` and `}`   | `#{identifier}` |
-| DollarBrace | `${` and `}`   | `${identifier}` |
+| `TokenStyle` | A token looks like |
+|--------------|--------------------|
+| `DoubleBrace`, the default | `{{name}}` |
+| `SingleBrace` | `{name}` |
+| `PoundBrace` | `#{name}` |
+| `DollarBrace` | `${name}` |
 
 Choose a style whose opening delimiter doesn't appear in the text around your tokens. For example, use `#{ }` in a file that already contains `{{ }}`.
 

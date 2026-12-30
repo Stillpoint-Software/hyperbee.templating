@@ -3,7 +3,7 @@ layout: default
 title: Deploy to many machines
 description: "Give every server its own settings from one template in .NET: layer defaults, environment, role and machine, and render once per target."
 parent: Guides
-nav_order: 2
+nav_order: 5
 ---
 
 # Deploy to many machines
@@ -19,7 +19,7 @@ This guide needs `Hyperbee.Templating` and `Hyperbee.Collections`.
 listen = {{address}}:{{port}}
 workers = {{x => x.cores<int> * x.workers_per_core<int>}}
 {{if role_worker}}queue = {{queue}}
-{{else}}peers ={{each s:x => x.web.Split( ',' ).Where( s => s != x.machine )}} {{s}}{{/each}}
+{{else}}peers = {{x => string.Join( " ", x.web.Split( ',' ).Where( s => s != x.machine ) )}}
 {{/if}}
 ```
 
@@ -93,9 +93,7 @@ queue = orders-prod
 
 ## How it works
 
-- **The lowest layer defines the shape.** `address` and `queue` are written once, in terms of values that the layers above supply.
-- **Each machine adds two layers and removes them again.** The layers below are not copied or changed.
-- **The template makes the decisions that depend on the machine**, such as which servers are its peers.
+The lowest layer defines the shape. `address` and `queue` are written there once, in terms of values that the layers above supply. Each machine then adds two layers and removes them again, so nothing below is copied or changed. Decisions that depend on the machine, such as which servers are its peers, are left to the template.
 
 ## Render in parallel
 
@@ -105,16 +103,21 @@ Give each target its own `LinkedDictionary`. The dictionaries that you push are 
 using System.Collections.Concurrent;
 using Hyperbee.Collections;
 
-var defaults = new Dictionary<string, string> { ["address"] = "{{machine}}.internal" };
+var defaults = new Dictionary<string, string>
+{
+    ["address"] = "{{machine}}.internal"
+};
 var results = new ConcurrentDictionary<string, string>();
 
 Parallel.ForEach( new[] { "web1", "web2", "web3" }, machine =>
 {
     var variables = new LinkedDictionary<string, string>();
     variables.Push( "defaults", defaults );
-    variables.Push( machine, new Dictionary<string, string> { ["machine"] = machine } );
+    variables.Push( machine );
+    variables["machine"] = machine;
 
-    results[machine] = Template.Render( "{{address}}", new TemplateOptions( variables ) );
+    results[machine] = Template.Render( "{{address}}",
+        new TemplateOptions( variables ) );
 } );
 
 Console.WriteLine( string.Join( " ", results.Values.Order() ) );
@@ -124,7 +127,4 @@ Console.WriteLine( string.Join( " ", results.Values.Order() ) );
 web1.internal web2.internal web3.internal
 ```
 
-## Next
-
-- [Take secrets from a vault](secrets.html) while you render.
-- [Stop when a value is missing](missing-values.html).
+Before you use this for real, make sure that a [missing value stops the deployment](missing-values.html), and fetch passwords [from a vault](secrets.html).

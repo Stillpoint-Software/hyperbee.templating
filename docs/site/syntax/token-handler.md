@@ -3,7 +3,7 @@ layout: default
 title: Token handler
 description: "Intercept every token in Hyperbee.Templating to supply, change, hide or reject values: the event arguments, actions and order of events."
 parent: Reference
-nav_order: 5
+nav_order: 6
 ---
 
 # Token handler

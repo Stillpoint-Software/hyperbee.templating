@@ -22,13 +22,17 @@ var services = new ServiceCollection()
 
 var offers = services.GetRequiredService<OfferTemplates>();
 
-var template = "{{customer}}, your {{plan}} plan is {{x => x.Price( x.plan )}} a month.";
+var template = "{{customer}}, the {{plan}} plan is {{x => x.Price( x.plan )}}.";
 
 Console.WriteLine( offers.Render( template, customer: "Ada", plan: "large" ) );
 
 public class PriceList
 {
-    private readonly Dictionary<string, decimal> _prices = new() { ["small"] = 9.5m, ["large"] = 24m };
+    private readonly Dictionary<string, decimal> _prices = new()
+    {
+        ["small"] = 9.5m,
+        ["large"] = 24m
+    };
 
     public string Find( string plan ) => $"${_prices[plan]:0.00}";
 }
@@ -48,7 +52,7 @@ public class OfferTemplates( PriceList prices )
 ```
 
 ```text
-Ada, your large plan is $24.00 a month.
+Ada, the large plan is $24.00.
 ```
 
 ## Why it is built this way
