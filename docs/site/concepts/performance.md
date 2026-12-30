@@ -53,5 +53,5 @@ Text inside an `{{if}}` is not a loop, and it streams like the rest.
 
 An expression is compiled the first time it is used, and kept for the life of the process. Every render after that calls the compiled code, which is why the two short messages above take the same time.
 
-- **Warm up at startup.** The first expression in a process also loads the C# compiler, which takes much longer: 3.6 seconds on the busy laptop above. Render one small template with an expression before the first user needs it. [XS expressions](../syntax/configuration.html#xs-expressions) don't start that compiler.
+- **Warm up at startup.** The first expression in a process also loads the C# compiler, which takes much longer than a normal render. Render one small template with an expression before the first user needs it. [XS expressions](../syntax/configuration.html#xs-expressions) don't start that compiler.
 - **Put data in variables, not in the expression.** `{{x => x.count<int> + 1}}` is compiled once, whatever the count is. If you build the template text yourself and write the number into it, every number is a new expression to compile and keep.
