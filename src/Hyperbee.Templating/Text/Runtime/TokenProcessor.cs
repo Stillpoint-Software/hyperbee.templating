@@ -4,8 +4,6 @@ using Hyperbee.Templating.Compiler;
 using Hyperbee.Templating.Configure;
 using Hyperbee.Templating.Core;
 
-// ReSharper disable RedundantAssignment
-
 namespace Hyperbee.Templating.Text.Runtime;
 
 internal class TokenProcessor
@@ -45,292 +43,91 @@ internal class TokenProcessor
         value = default;
         var frames = state.Frames;
 
-        // Initial handling based on token type
+        // Inside a suppressed block, track the nesting but evaluate nothing.
+
         switch ( token.TokenType )
         {
             case TokenType.Value:
-                if ( frames.IsFalsy ) return TokenAction.Ignore;
-                break;
+                return frames.IsTruthy ? ProcessValueToken( token, out value ) : TokenAction.Ignore;
+
+            case TokenType.Define:
+                if ( frames.IsTruthy )
+                    ProcessDefineToken( token );
+
+                return TokenAction.Ignore;
 
             case TokenType.If:
             case TokenType.While:
-            case TokenType.Each:
-                if ( frames.IsFalsy )
-                {
-                    // Inside a suppressed block. Track the nesting, but evaluate nothing.
-                    frames.Push( token, false );
-                    return TokenAction.Ignore;
-                }
+                frames.Push( token, frames.IsTruthy && EvaluateCondition( token ), startPos: state.CurrentPos );
+                return TokenAction.Ignore;
 
-                // Fall through to resolve value.
-                break;
+            case TokenType.Each:
+                ProcessEachToken( token, state );
+                return TokenAction.Ignore;
 
             case TokenType.Else:
-                return ProcessElseToken( frames, token );
+                ThrowIfNotInBlock( frames.IsTokenType( TokenType.If ), token, "else", "if" );
+                frames.PushElse( token );
+                return TokenAction.Ignore;
 
             case TokenType.Endif:
-                return ProcessEndIfToken( frames, token );
+                ThrowIfNotInBlock( frames.IsTokenType( TokenType.If ) || frames.IsTokenType( TokenType.Else ), token, "/if", "if" );
+                frames.Pop();
+                return TokenAction.Ignore;
 
             case TokenType.EndWhile:
-                return ProcessEndWhileToken( frames, token );
+                ThrowIfNotInBlock( frames.IsTokenType( TokenType.While ), token, "/while", "while" );
+                return ProcessLoopEnd( frames, frames.IsTruthy && EvaluateCondition( frames.Peek().Token ) );
 
             case TokenType.EndEach:
-                return ProcessEndEachToken( frames, token );
+                ThrowIfNotInBlock( frames.IsTokenType( TokenType.Each ), token, "/each", "each" );
+                return ProcessLoopEnd( frames, frames.IsTruthy && MoveNext( frames.Peek() ) );
 
-            case TokenType.Define:
-                if ( frames.IsFalsy ) return TokenAction.Ignore;
-                return ProcessDefineToken( token );
-
-            case TokenType.Undefined:
-            case TokenType.LoopStart:
-            case TokenType.LoopEnd:
             default:
                 throw new NotSupportedException( $"{nameof( ProcessToken )}: Invalid {nameof( TokenType )} {token.TokenType}." );
         }
-
-        // Resolve value 
-        ResolveValue( token, out var resolvedValue, out var defined, out var conditionalResult, out var expressionError );
-
-        // Conditional frame handling based on token type after value resolution
-        switch ( token.TokenType )
-        {
-            case TokenType.If:
-                return ProcessIfToken( token, frames, conditionalResult );
-
-            case TokenType.While:
-                return ProcessWhileToken( token, frames, conditionalResult, state );
-
-            case TokenType.Each:
-                return ProcessEachToken( token, frames, resolvedValue, state, out value );
-
-            default:
-                value = (string) resolvedValue;
-                break;
-        }
-
-        return ProcessTokenHandler( token, defined, ref value, expressionError );
     }
 
-    private TokenAction ProcessTokenHandler( TokenDefinition token, bool defined, ref string value, string expressionError )
+    private static void ThrowIfNotInBlock( bool isInBlock, TokenDefinition token, string keyword, string blockKeyword )
     {
-        if ( !TryInvokeTokenHandler( token, defined, ref value, out var tokenAction ) )
+        if ( !isInBlock )
+            throw new TemplateException( $"Syntax error. Invalid `{keyword}` without matching `{blockKeyword}`.", token.Id.ToString() );
+    }
+
+    private TokenAction ProcessValueToken( TokenDefinition token, out string value )
+    {
+        string error = null;
+        bool defined;
+
+        if ( token.TokenEvaluation == TokenEvaluation.Expression )
         {
-            tokenAction = defined ? TokenAction.Replace : _ignoreMissingTokens ? TokenAction.Ignore : TokenAction.Error;
+            defined = TryInvokeTokenExpression( token, out var result, out error );
+            value = defined ? Convert.ToString( result, CultureInfo.InvariantCulture ) : default;
+        }
+        else
+        {
+            defined = _members.TryGetValue( token.Name, out value );
+
+            if ( !defined && _substituteEnvironmentVariables )
+                value = Environment.GetEnvironmentVariable( token.Name );
         }
 
-        // Determine final action based on token handler and missing tokens
+        var tokenAction = defined ? TokenAction.Replace : _ignoreMissingTokens ? TokenAction.Ignore : TokenAction.Error;
+
+        if ( _tokenHandler != null )
+            tokenAction = InvokeTokenHandler( token, defined, tokenAction, ref value );
+
         if ( tokenAction == TokenAction.Error && !defined )
-        {
-            value = $"{_tokenLeft}Error ({token.Id}):{expressionError ?? token.Name}{_tokenRight}";
-        }
+            value = FormatError( token, error ?? token.Name );
 
         return tokenAction;
     }
 
-    private TokenAction ProcessDefineToken( TokenDefinition token )
+    private TokenAction InvokeTokenHandler( TokenDefinition token, bool defined, TokenAction tokenAction, ref string value )
     {
-        string expressionError = null;
-        string value;
-        switch ( token.TokenEvaluation )
-        {
-            case TokenEvaluation.Expression when TryInvokeTokenExpression( token, out var expressionResult, out expressionError ):
-                value = Convert.ToString( expressionResult, CultureInfo.InvariantCulture );
-                break;
-            case TokenEvaluation.Expression:
-                throw new TemplateException( $"Error evaluating define expression for {token.Name}: {expressionError}" );
-            default:
-                value = token.TokenExpression;
-                break;
-        }
-
-        _members[token.Name] = value;
-        return TokenAction.Ignore;
-    }
-
-    private static TokenAction ProcessIfToken( TokenDefinition token, FrameStack frames, bool conditionalResult )
-    {
-        var frameIsTruthy = token.TokenEvaluation == TokenEvaluation.Falsy ? !conditionalResult : conditionalResult;
-        frames.Push( token, frameIsTruthy );
-        return TokenAction.Ignore;
-    }
-
-    private static TokenAction ProcessElseToken( FrameStack frames, TokenDefinition token )
-    {
-        if ( !frames.IsTokenType( TokenType.If ) )
-            throw new TemplateException( "Syntax error. Invalid `else` without matching `if`.", token.Id );
-
-        frames.PushElse( token );
-        return TokenAction.Ignore;
-    }
-
-    private static TokenAction ProcessEndIfToken( FrameStack frames, TokenDefinition token )
-    {
-        if ( frames.Depth == 0 || !frames.IsTokenType( TokenType.If ) && !frames.IsTokenType( TokenType.Else ) )
-            throw new TemplateException( "Syntax error. Invalid `/if` without matching `if`.", token.Id );
-
-        frames.Pop(); // pop the if, or the else that replaced it
-        return TokenAction.Ignore;
-    }
-
-    private static TokenAction ProcessWhileToken( TokenDefinition token, FrameStack frames, bool conditionalResult, TemplateState state )
-    {
-        var frameIsTruthy = token.TokenEvaluation == TokenEvaluation.Falsy ? !conditionalResult : conditionalResult;
-        frames.Push( token, frameIsTruthy, null, state.CurrentPos );
-        return TokenAction.Ignore;
-    }
-
-    private TokenAction ProcessEndWhileToken( FrameStack frames, TokenDefinition token )
-    {
-        if ( frames.Depth == 0 || !frames.IsTokenType( TokenType.While ) )
-            throw new TemplateException( "Syntax error. Invalid `/while` without matching `while`.", token.Id );
-
-        if ( frames.IsFalsy )
-        {
-            // the block did not run
-            frames.Pop();
-            return TokenAction.Ignore;
-        }
-
-        var whileToken = frames.Peek().Token;
-
-        bool conditionIsTrue;
-        string expressionError = null;
-
-        switch ( whileToken.TokenEvaluation )
-        {
-            case TokenEvaluation.Expression when TryInvokeTokenExpression( whileToken, out var expressionResult, out expressionError ):
-                conditionIsTrue = Convert.ToBoolean( expressionResult );
-                break;
-            case TokenEvaluation.Expression:
-                throw new TemplateException( $"{_tokenLeft}Error ({whileToken.Id}):{expressionError ?? "Error in while condition."}{_tokenRight}" );
-            default:
-                conditionIsTrue = Truthy( _members[whileToken.Name] );
-                break;
-        }
-
-        if ( conditionIsTrue )
-            return TokenAction.ContinueLoop;
-
-        frames.Pop();
-        return TokenAction.Ignore;
-    }
-
-    private TokenAction ProcessEachToken( TokenDefinition token, FrameStack frames, object resolvedValue, TemplateState state, out string value )
-    {
-        value = default;
-
-        if ( resolvedValue is IEnumerator<string> enumerator && enumerator.MoveNext() )
-        {
-            value = enumerator.Current;
-            _members[token.Name] = value;
-            frames.Push( token, true, new EnumeratorDefinition( Name: token.Name, Enumerator: enumerator ), state.CurrentPos );
-        }
-        else
-        {
-            // no items, so suppress the block
-            frames.Push( token, false );
-        }
-
-        return TokenAction.Ignore;
-    }
-
-    private TokenAction ProcessEndEachToken( FrameStack frames, TokenDefinition token )
-    {
-        if ( frames.Depth == 0 || !frames.IsTokenType( TokenType.Each ) )
-            throw new TemplateException( "Syntax error. Invalid /each without matching each.", token.Id );
-
-        if ( frames.IsFalsy )
-        {
-            // the block did not run
-            frames.Pop();
-            return TokenAction.Ignore;
-        }
-
-        var frame = frames.Peek();
-        var (currentName, enumerator) = frame.EnumeratorDefinition;
-
-        if ( enumerator!.MoveNext() )
-        {
-            _members[currentName] = enumerator.Current;
-            return TokenAction.ContinueLoop;
-        }
-
-        _members[currentName] = default;
-        frames.Pop();
-        return TokenAction.Ignore;
-    }
-
-    private void ResolveValue( TokenDefinition token, out object value, out bool defined, out bool conditionalResult, out string expressionError )
-    {
-        value = default;
-        defined = false;
-        conditionalResult = false;
-        expressionError = null;
-
-        switch ( token.TokenType )
-        {
-            case TokenType.Value when token.TokenEvaluation != TokenEvaluation.Expression:
-            case TokenType.If when token.TokenEvaluation != TokenEvaluation.Expression:
-            case TokenType.While when token.TokenEvaluation != TokenEvaluation.Expression:
-                {
-                    defined = _members.TryGetValue( token.Name, out var valueMember );
-                    value = defined ? valueMember : GetEnvironmentVariableValue( token.Name );
-
-                    if ( token.TokenType == TokenType.If || token.TokenType == TokenType.While || token.TokenType == TokenType.Each )
-                        conditionalResult = defined && Truthy( valueMember );
-                    break;
-                }
-
-            case TokenType.Value when token.TokenEvaluation == TokenEvaluation.Expression:
-                {
-                    if ( TryInvokeTokenExpression( token, out var valueExprResult, out expressionError ) )
-                    {
-                        value = Convert.ToString( valueExprResult, CultureInfo.InvariantCulture );
-                        defined = true;
-                    }
-
-                    break;
-                }
-
-            case TokenType.If when token.TokenEvaluation == TokenEvaluation.Expression:
-            case TokenType.While when token.TokenEvaluation == TokenEvaluation.Expression:
-                {
-                    if ( !TryInvokeTokenExpression( token, out var condExprResult, out var error ) )
-                        throw new TemplateException( $"{_tokenLeft}Error ({token.Id}):{error ?? "Error in condition."}{_tokenRight}" );
-
-                    conditionalResult = Convert.ToBoolean( condExprResult );
-                    break;
-                }
-
-            case TokenType.Each:
-                {
-                    if ( token.TokenEvaluation != TokenEvaluation.Expression )
-                        throw new TemplateException( "Invalid token expression for each. Are you missing a fat arrow?" );
-
-                    if ( !TryInvokeTokenExpression( token, out var eachExprResult, out var errorEach ) )
-                        throw new TemplateException( $"{_tokenLeft}Error ({token.Id}):{errorEach ?? "Error in each condition."}{_tokenRight}" );
-
-                    value = new EnumeratorAdapter( (IEnumerable) eachExprResult );
-                    break;
-                }
-        }
-
-        return;
-
-        string GetEnvironmentVariableValue( string name )
-        {
-            return _substituteEnvironmentVariables ? Environment.GetEnvironmentVariable( token.Name ) : default;
-        }
-    }
-
-    private bool TryInvokeTokenHandler( TokenDefinition token, bool defined, ref string value, out TokenAction tokenAction )
-    {
-        tokenAction = defined ? TokenAction.Replace : _ignoreMissingTokens ? TokenAction.Ignore : TokenAction.Error;
-        if ( _tokenHandler == null ) return false;
-
         var eventArgs = new TemplateEventArgs
         {
-            Id = token.Id,
+            Id = token.Id.ToString(),
             Name = token.Name,
             Value = value,
             Action = tokenAction,
@@ -340,9 +137,78 @@ internal class TokenProcessor
         _tokenHandler.Invoke( null, eventArgs );
 
         value = eventArgs.Value;
-        tokenAction = eventArgs.Action;
-        return true;
+        return eventArgs.Action;
     }
+
+    private void ProcessDefineToken( TokenDefinition token )
+    {
+        if ( token.TokenEvaluation != TokenEvaluation.Expression )
+        {
+            _members[token.Name] = token.TokenExpression;
+            return;
+        }
+
+        if ( !TryInvokeTokenExpression( token, out var result, out var error ) )
+            throw new TemplateException( $"Error evaluating define expression for {token.Name}: {error}" );
+
+        _members[token.Name] = Convert.ToString( result, CultureInfo.InvariantCulture );
+    }
+
+    private void ProcessEachToken( TokenDefinition token, TemplateState state )
+    {
+        if ( state.Frames.IsFalsy )
+        {
+            state.Frames.Push( token, false );
+            return;
+        }
+
+        if ( token.TokenEvaluation != TokenEvaluation.Expression )
+            throw new TemplateException( "Invalid token expression for each. Are you missing a fat arrow?" );
+
+        if ( !TryInvokeTokenExpression( token, out var result, out var error ) )
+            throw new TemplateException( FormatError( token, error ) );
+
+        var enumerator = new EnumeratorAdapter( (IEnumerable) result );
+        var hasItem = enumerator.MoveNext();
+
+        if ( hasItem )
+            _members[token.Name] = enumerator.Current;
+
+        state.Frames.Push( token, hasItem, enumerator, state.CurrentPos );
+    }
+
+    private bool MoveNext( Frame frame )
+    {
+        var hasItem = frame.Enumerator.MoveNext();
+        _members[frame.Token.Name] = hasItem ? frame.Enumerator.Current : default;
+
+        return hasItem;
+    }
+
+    private static TokenAction ProcessLoopEnd( FrameStack frames, bool continueLoop )
+    {
+        if ( continueLoop )
+            return TokenAction.ContinueLoop;
+
+        frames.Pop();
+        return TokenAction.Ignore;
+    }
+
+    private bool EvaluateCondition( TokenDefinition token )
+    {
+        if ( token.TokenEvaluation == TokenEvaluation.Expression )
+        {
+            if ( !TryInvokeTokenExpression( token, out var result, out var error ) )
+                throw new TemplateException( FormatError( token, error ) );
+
+            return Convert.ToBoolean( result );
+        }
+
+        var isTruthy = _members.TryGetValue( token.Name, out var value ) && Truthy( value );
+        return token.TokenEvaluation == TokenEvaluation.Falsy ? !isTruthy : isTruthy;
+    }
+
+    private string FormatError( TokenDefinition token, string error ) => $"{_tokenLeft}Error ({token.Id}):{error}{_tokenRight}";
 
     private bool TryInvokeTokenExpression( TokenDefinition token, out object result, out string error )
     {
@@ -379,11 +245,14 @@ internal class TokenProcessor
         }
     }
 
-    private static readonly HashSet<string> FalsyStrings = new( ["False", "No", "Off", "0"], StringComparer.OrdinalIgnoreCase );
-
     private static bool Truthy( ReadOnlySpan<char> value )
     {
         var trimmed = value.Trim();
-        return !trimmed.IsEmpty && !FalsyStrings.Contains( trimmed.ToString() );
+
+        return !(trimmed.IsEmpty
+            || trimmed.Equals( "False", StringComparison.OrdinalIgnoreCase )
+            || trimmed.Equals( "No", StringComparison.OrdinalIgnoreCase )
+            || trimmed.Equals( "Off", StringComparison.OrdinalIgnoreCase )
+            || trimmed.Equals( "0", StringComparison.Ordinal ));
     }
 }

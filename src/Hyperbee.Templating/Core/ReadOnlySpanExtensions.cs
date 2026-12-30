@@ -2,112 +2,76 @@
 
 internal static class ReadOnlySpanExtensions
 {
+    // IndexOf that ignores escaped characters
+
     public static int IndexOfIgnoreEscaped( this ReadOnlySpan<char> span, ReadOnlySpan<char> value )
     {
-        return span.IndexOfIgnoreEscaped( value, StringComparison.Ordinal );
-    }
-
-    public static int IndexOfIgnoreEscaped( this ReadOnlySpan<char> span, ReadOnlySpan<char> value, StringComparison comparisonType )
-    {
-#pragma warning disable IDE0302
-        var quick = !ComparisonHelper.HasIgnoreCase( comparisonType )
-            // ReSharper disable UseCollectionExpression
-            ? stackalloc char[] { '\\', value[0] }
-            : stackalloc char[] { '\\', char.ToLowerInvariant( value[0] ), char.ToUpperInvariant( value[0] ) };
-        // ReSharper restore UseCollectionExpression
-#pragma warning restore IDE0302
-
-        var search = span;
-        var pos = 0;
-
-        while ( !search.IsEmpty )
+        for ( var pos = 0; pos < span.Length; pos++ )
         {
-            var relativeOffset = search.IndexOfAny( quick );
+            var offset = span[pos..].IndexOfAny( '\\', value[0] );
 
-            if ( relativeOffset == -1 )
+            if ( offset == -1 )
                 break;
 
-            if ( search[relativeOffset] == '\\' )
-            {
-                relativeOffset += 2; // ignore the escape and the trailing character
+            pos += offset;
 
-                if ( relativeOffset > search.Length )
-                    break;
-
-                search = search[relativeOffset..];
-                pos += relativeOffset;
-                continue;
-            }
-
-            pos += relativeOffset;
-
-            if ( value.Length == 1 )
+            if ( span[pos] == '\\' )
+                pos++; // ignore the escaped character
+            else if ( span[pos..].StartsWith( value ) )
                 return pos;
-
-            if ( value.Length > search.Length )
-                break;
-
-            if ( search[relativeOffset..].StartsWith( value, comparisonType ) )
-                return pos;
-
-            // advance by 1. incrementing more `smartly` must consider overlapping patterns. e.g. abaa in ababaaxx
-            search = search[++relativeOffset..];
-            pos++;
         }
 
         return -1;
     }
 
-    // indexof that ignores values within delimited parts of the string (such as quotes)
+    // IndexOf that ignores quoted strings
 
-    private static ReadOnlySpan<char> DefaultDelimiters => "\"'".AsSpan();
-
-    public static int IndexOfIgnoreDelimitedRanges( this ReadOnlySpan<char> span, ReadOnlySpan<char> value )
+    public static int IndexOfIgnoreQuoted( this ReadOnlySpan<char> span, ReadOnlySpan<char> value )
     {
-        return span.IndexOfIgnoreDelimitedRanges( value, DefaultDelimiters, StringComparison.Ordinal );
-    }
-
-    public static int IndexOfIgnoreDelimitedRanges( this ReadOnlySpan<char> span, ReadOnlySpan<char> value, StringComparison comparisonType )
-    {
-        return span.IndexOfIgnoreDelimitedRanges( value, DefaultDelimiters, comparisonType );
-    }
-
-    public static int IndexOfIgnoreDelimitedRanges( this ReadOnlySpan<char> span, ReadOnlySpan<char> value, ReadOnlySpan<char> delimiters )
-    {
-        return span.IndexOfIgnoreDelimitedRanges( value, delimiters, StringComparison.Ordinal );
-    }
-
-    public static int IndexOfIgnoreDelimitedRanges( this ReadOnlySpan<char> span, ReadOnlySpan<char> value, ReadOnlySpan<char> delimiters, StringComparison comparisonType )
-    {
-        var escape = false; // honor escaping
-        var ignoring = false;
-        var terminalChar = ' ';
-
-        var limit = span.Length - value.Length + 1; // optimize end range
-
-        for ( var i = 0; i < limit; i++ )
+        for ( var pos = 0; pos < span.Length; pos++ )
         {
-            var c = span[i];
+            var offset = span[pos..].IndexOfAny( '"', value[0] );
 
-            if ( ignoring )
-            {
-                if ( c == terminalChar && !escape )
-                    ignoring = false;
+            if ( offset == -1 )
+                break;
 
-                escape = c == '\\' && !escape;
-            }
-            else if ( delimiters.IndexOf( c ) >= 0 ) // ReadOnlySpan<T>.Contains is .NET 5+; IndexOf is in netstandard2.1
-            {
-                terminalChar = c;
-                ignoring = true;
-                escape = false;
-            }
-            else if ( span[i..].StartsWith( value, comparisonType ) )
-            {
-                return i;
-            }
+            pos += offset;
+
+            if ( span[pos] == '"' )
+                pos = span.IndexOfClosingQuote( pos );
+            else if ( span[pos..].StartsWith( value ) )
+                return pos;
         }
 
         return -1;
+    }
+
+    // Finds the quote that closes the string opened at `start`. An unclosed string ends with the span.
+
+    public static int IndexOfClosingQuote( this ReadOnlySpan<char> span, int start )
+    {
+        for ( var pos = start + 1; pos < span.Length; pos++ )
+        {
+            if ( span[pos] == '\\' )
+                pos++; // ignore the escaped character
+            else if ( span[pos] == '"' )
+                return pos;
+        }
+
+        return span.Length;
+    }
+
+    // Length of the character literal at the start of the span, such as '{' or '\''. An apostrophe that
+    // does not start a literal has length 1. One that is too near the end to tell takes the whole span.
+
+    public static int CharacterLiteralLength( this ReadOnlySpan<char> span )
+    {
+        var isEscaped = span.Length > 1 && span[1] == '\\';
+        var length = isEscaped ? 4 : 3;
+
+        if ( span.Length < length )
+            return span.Length;
+
+        return span[length - 1] == '\'' ? length : 1;
     }
 }

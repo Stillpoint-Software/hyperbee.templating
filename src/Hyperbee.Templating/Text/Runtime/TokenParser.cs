@@ -52,228 +52,120 @@ internal class TokenParser
 
     public TokenDefinition ParseToken( ReadOnlySpan<char> token, int tokenId )
     {
-        // Trim the token to remove leading/trailing whitespace
         var span = token.Trim();
+        var keyword = FirstWord( span );
+        var content = span[keyword.Length..].TrimStart();
 
-        // Initialize default values
-        var tokenEvaluation = TokenEvaluation.None;
-        var tokenExpression = ReadOnlySpan<char>.Empty;
-        var name = ReadOnlySpan<char>.Empty;
+        var tokenType = GetKeywordType( keyword );
 
-        // Determine the token type and parse accordingly
-        var tokenType = span switch
+        switch ( tokenType )
         {
-            _ when span.StartsWith( "if", StringComparison.OrdinalIgnoreCase ) => ParseIfToken( span, ref tokenEvaluation, ref tokenExpression, ref name ),
-            _ when span.StartsWith( "else", StringComparison.OrdinalIgnoreCase ) => ParseElseToken( span ),
-            _ when span.StartsWith( "/if", StringComparison.OrdinalIgnoreCase ) => ParseEndIfToken( span ),
-            _ when span.StartsWith( "while", StringComparison.OrdinalIgnoreCase ) => ParseWhileToken( span, ref tokenEvaluation, ref tokenExpression, ref name ),
-            _ when span.StartsWith( "/while", StringComparison.OrdinalIgnoreCase ) => ParseEndWhileToken( span ),
-            _ when span.StartsWith( "each", StringComparison.OrdinalIgnoreCase ) => ParseEachToken( span, ref tokenEvaluation, ref tokenExpression, ref name ),
-            _ when span.StartsWith( "/each", StringComparison.OrdinalIgnoreCase ) => ParseEndEachToken( span ),
-            _ => TokenType.Undefined // other switch arms may return Undefined, so don't process here
+            case TokenType.Undefined:
+                return ParseValue( tokenId, span );
+
+            case TokenType.If:
+            case TokenType.While:
+                return ParseCondition( tokenId, tokenType, content );
+
+            case TokenType.Each:
+                return ParseValue( tokenId, content ) with { TokenType = TokenType.Each };
+
+            default:
+                if ( !content.IsEmpty )
+                    throw new TemplateException( $"Invalid `{keyword.ToString()}` statement. Invalid trailing characters." );
+
+                return new TokenDefinition( tokenId, tokenType );
+        }
+    }
+
+    private static ReadOnlySpan<char> FirstWord( ReadOnlySpan<char> span )
+    {
+        var length = 0;
+
+        while ( length < span.Length && !char.IsWhiteSpace( span[length] ) )
+            length++;
+
+        return span[..length];
+    }
+
+    private static TokenType GetKeywordType( ReadOnlySpan<char> word )
+    {
+        return word switch
+        {
+            _ when word.Equals( "if", StringComparison.OrdinalIgnoreCase ) => TokenType.If,
+            _ when word.Equals( "else", StringComparison.OrdinalIgnoreCase ) => TokenType.Else,
+            _ when word.Equals( "/if", StringComparison.OrdinalIgnoreCase ) => TokenType.Endif,
+            _ when word.Equals( "while", StringComparison.OrdinalIgnoreCase ) => TokenType.While,
+            _ when word.Equals( "/while", StringComparison.OrdinalIgnoreCase ) => TokenType.EndWhile,
+            _ when word.Equals( "each", StringComparison.OrdinalIgnoreCase ) => TokenType.Each,
+            _ when word.Equals( "/each", StringComparison.OrdinalIgnoreCase ) => TokenType.EndEach,
+            _ => TokenType.Undefined
         };
+    }
 
-        if ( tokenType == TokenType.Undefined )
-            tokenType = ParseTokenNameAndExpression( TokenType.Undefined, span, ref name, ref tokenExpression, ref tokenEvaluation );
+    // [!]token | x => expression
 
-        // Return the parsed token definition
-        return new TokenDefinition
+    private TokenDefinition ParseCondition( int tokenId, TokenType tokenType, ReadOnlySpan<char> span )
+    {
+        var isExpression = span.IndexOfIgnoreQuoted( "=>" ) != -1;
+        var isNegated = span.StartsWith( "!" );
+
+        if ( isExpression && isNegated )
+            throw new TemplateException( $"Invalid `{tokenType}` statement. The '!' operator is not supported for token expressions." );
+
+        if ( isExpression )
+            return new TokenDefinition( tokenId, tokenType, TokenEvaluation.Expression, TokenExpression: span.ToString() );
+
+        var name = isNegated ? span[1..].TrimStart() : span;
+
+        if ( !_validateKey( name ) )
+            throw new TemplateException( $"Invalid `{tokenType}` statement. Missing or invalid identifier." );
+
+        return new TokenDefinition( tokenId, tokenType, isNegated ? TokenEvaluation.Falsy : TokenEvaluation.Truthy, name.ToString() );
+    }
+
+    // token | x => expression | token: text | token: x => expression
+
+    private TokenDefinition ParseValue( int tokenId, ReadOnlySpan<char> span )
+    {
+        var arrowPos = span.IndexOfIgnoreQuoted( "=>" );
+        var isExpression = arrowPos != -1;
+
+        // a colon after the arrow belongs to the expression
+        var definePos = (isExpression ? span[..arrowPos] : span).IndexOfIgnoreQuoted( ":" );
+
+        if ( definePos != -1 )
         {
-            Id = tokenId.ToString(),
-            Name = name.ToString(),
-            TokenType = tokenType,
-            TokenLength = token.Length,
-            TokenEvaluation = tokenEvaluation,
-            TokenExpression = tokenExpression.ToString()
-        };
-    }
+            var name = span[..definePos].Trim().ToString();
+            var definition = UnQuote( span[(definePos + 1)..] );
 
-    private TokenType ParseIfToken( ReadOnlySpan<char> span, ref TokenEvaluation tokenEvaluation, ref ReadOnlySpan<char> tokenExpression, ref ReadOnlySpan<char> name )
-    {
-        if ( span.Length != 2 && !char.IsWhiteSpace( span[2] ) )
-            return TokenType.Undefined;
-
-        ParseConditionalToken( span, 2, "if", ref tokenEvaluation, ref tokenExpression, ref name );
-        return TokenType.If;
-    }
-
-    private static TokenType ParseElseToken( ReadOnlySpan<char> span )
-    {
-        if ( span.Length == 4 )
-            return TokenType.Else;
-
-        if ( char.IsWhiteSpace( span[4] ) )
-            throw new TemplateException( "Invalid `else` statement. Invalid trailing characters." );
-
-        return TokenType.Undefined; // a token name that starts with `else`
-    }
-
-    private static TokenType ParseEndIfToken( ReadOnlySpan<char> span )
-    {
-        if ( span.Length != 3 )
-            throw new TemplateException( "Invalid `/if` statement. Invalid characters." );
-
-        return TokenType.Endif;
-    }
-
-    private TokenType ParseWhileToken( ReadOnlySpan<char> span, ref TokenEvaluation tokenEvaluation, ref ReadOnlySpan<char> tokenExpression, ref ReadOnlySpan<char> name )
-    {
-        if ( span.Length != 5 && !char.IsWhiteSpace( span[5] ) )
-            return TokenType.Undefined;
-
-        ParseConditionalToken( span, 5, "while", ref tokenEvaluation, ref tokenExpression, ref name );
-        return TokenType.While;
-    }
-
-    private static TokenType ParseEndWhileToken( ReadOnlySpan<char> span )
-    {
-        if ( span.Length != 6 )
-            throw new TemplateException( "Invalid `/while` statement. Invalid characters." );
-
-        return TokenType.EndWhile;
-    }
-
-    private void ParseConditionalToken( ReadOnlySpan<char> span, int keywordLength, string keywordName,
-        ref TokenEvaluation tokenEvaluation, ref ReadOnlySpan<char> tokenExpression, ref ReadOnlySpan<char> name )
-    {
-        span = span[keywordLength..].Trim();
-
-        if ( span.IsEmpty )
-            throw new TemplateException( $"Invalid `{keywordName}` statement. Missing identifier." );
-
-        var bang = false;
-
-        if ( span[0] == '!' )
-        {
-            bang = true;
-            span = span[1..].Trim();
+            return isExpression
+                ? new TokenDefinition( tokenId, TokenType.Define, TokenEvaluation.Expression, name, RemoveDelimiters( definition ).ToString() )
+                : new TokenDefinition( tokenId, TokenType.Define, TokenEvaluation.None, name, definition.ToString() );
         }
 
-        var isFatArrow = span.IndexOfIgnoreDelimitedRanges( "=>", "\"" ) != -1;
+        if ( isExpression )
+            return new TokenDefinition( tokenId, TokenType.Value, TokenEvaluation.Expression, TokenExpression: span.ToString() );
 
-        if ( !isFatArrow && !_validateKey( span ) )
-            throw new TemplateException( $"Invalid `{keywordName}` statement. Invalid identifier in truthy expression." );
+        if ( !_validateKey( span ) )
+            throw new TemplateException( "Invalid token name." );
 
-        if ( bang && isFatArrow )
-            throw new TemplateException( $"Invalid `{keywordName}` statement. The '!' operator is not supported for token expressions." );
-
-        if ( isFatArrow )
-        {
-            tokenEvaluation = TokenEvaluation.Expression;
-            tokenExpression = span;
-        }
-        else
-        {
-            tokenEvaluation = bang ? TokenEvaluation.Falsy : TokenEvaluation.Truthy;
-            name = span;
-        }
+        return new TokenDefinition( tokenId, TokenType.Value, Name: span.ToString() );
     }
 
-    private TokenType ParseEachToken( ReadOnlySpan<char> span, ref TokenEvaluation tokenEvaluation, ref ReadOnlySpan<char> tokenExpression, ref ReadOnlySpan<char> name )
+    private ReadOnlySpan<char> RemoveDelimiters( ReadOnlySpan<char> span )
     {
-        if ( span.Length != 4 && !char.IsWhiteSpace( span[4] ) )
-            return TokenType.Undefined;
-
-        ParseTokenNameAndExpression( TokenType.Each, span[4..].Trim(), ref name, ref tokenExpression, ref tokenEvaluation );
-        return TokenType.Each;
-    }
-
-
-    private static TokenType ParseEndEachToken( ReadOnlySpan<char> span )
-    {
-        if ( span.Length != 5 )
-            throw new TemplateException( "Invalid `/each` statement. Invalid characters." );
-
-        return TokenType.EndEach;
-    }
-
-    private TokenType ParseTokenNameAndExpression( TokenType tokenType, ReadOnlySpan<char> span, ref ReadOnlySpan<char> name, ref ReadOnlySpan<char> tokenExpression, ref TokenEvaluation tokenEvaluation )
-    {
-        if ( tokenType != TokenType.Undefined && tokenType != TokenType.Each )
-            return tokenType;
-
-        // the token can have both a fat arrow and a define directive
-        var definePos = span.IndexOfIgnoreDelimitedRanges( ":", "\"" );
-        var fatArrowPos = span.IndexOfIgnoreDelimitedRanges( "=>", "\"" );
-
-        if ( definePos > -1 && (fatArrowPos == -1 || definePos < fatArrowPos) )
-        {
-            if ( tokenType == TokenType.Undefined )
-                tokenType = TokenType.Define;
-
-            name = span[..definePos].Trim();
-            tokenExpression = UnQuote( span[(definePos + 1)..] );
-
-            if ( fatArrowPos <= 0 )
-            {
-                return tokenType;
-            }
-
-            tokenEvaluation = TokenEvaluation.Expression;
-
-            // Check and remove surrounding token delimiters (e.g., {{ and }})
-            if ( tokenExpression.StartsWith( _tokenLeft ) && tokenExpression.EndsWith( _tokenRight ) )
-            {
-                tokenExpression = tokenExpression[_tokenLeft.Length..^_tokenRight.Length].Trim();
-            }
-        }
-        else if ( fatArrowPos > -1 && (definePos == -1 || fatArrowPos < definePos) )
-        {
-            // fat arrow value
-
-            if ( tokenType == TokenType.Undefined )
-                tokenType = TokenType.Value;
-
-            tokenEvaluation = TokenEvaluation.Expression;
-            tokenExpression = span;
-        }
-        else
-        {
-            // identifier value
-
-            if ( !_validateKey( span ) )
-                throw new TemplateException( "Invalid token name." );
-
-            if ( tokenType == TokenType.Undefined )
-                tokenType = TokenType.Value;
-
-            name = span;
-        }
-
-        return tokenType;
+        return span.StartsWith( _tokenLeft ) && span.EndsWith( _tokenRight )
+            ? span[_tokenLeft.Length..^_tokenRight.Length].Trim()
+            : span;
     }
 
     private static ReadOnlySpan<char> UnQuote( ReadOnlySpan<char> span )
     {
-        var found = false;
+        var trimmed = span.Trim();
 
-        var start = 0;
-        for ( ; start < span.Length; start++ )
-        {
-            if ( char.IsWhiteSpace( span[start] ) )
-                continue;
-
-            if ( span[start] == '"' )
-                found = true;
-
-            break;
-        }
-
-        if ( !found )
-            return span;
-
-        var end = span.Length - 1;
-        for ( ; end > start; end-- )
-        {
-            if ( char.IsWhiteSpace( span[end] ) )
-                continue;
-
-            if ( span[start] != '"' )
-                return span; // unbalanced quotes
-
-            break;
-        }
-
-        return span[(start + 1)..end];
+        return trimmed.Length > 1 && trimmed[0] == '"' && trimmed[^1] == '"'
+            ? trimmed[1..^1]
+            : span;
     }
 }
