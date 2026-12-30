@@ -6,8 +6,16 @@ const siteName = 'Hyperbee Templating';
 // - The address of the home page is the site root. Starlight gives /index.html, because pages are built as files.
 // - Each page describes itself with JSON-LD.
 export const onRequest = defineRouteMiddleware((context) => {
-  const { entry, head } = context.locals.starlightRoute;
+  const { entry, head, pagination, sidebar } = context.locals.starlightRoute;
   if (entry.id === '404') return;
+
+  // The first page of a section is "Overview" in the sidebar. Name the section in the previous and next links.
+  for (const link of [pagination.prev, pagination.next]) {
+    const section = sidebar.find(
+      (item) => item.type === 'group' && item.entries[0]?.type === 'link' && item.entries[0].href === link?.href,
+    );
+    if (link && section) link.label = section.label;
+  }
 
   const canonical = head.find((item) => item.tag === 'link' && item.attrs?.rel === 'canonical');
   const ogUrl = head.find((item) => item.tag === 'meta' && item.attrs?.property === 'og:url');

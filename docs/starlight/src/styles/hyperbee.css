@@ -3,6 +3,9 @@
   --sl-font-mono: 'JetBrains Mono Variable';
   --hb-font-display: 'Outfit Variable', var(--__sl-font);
   --sl-content-width: 50rem;
+  --sl-text-code: 0.8125rem;
+  --sl-text-h2: 1.6rem;
+  --sl-text-h3: 1.2rem;
 
   --sl-color-accent-low: #0c2b45;
   --sl-color-accent: #1a86c4;
@@ -58,29 +61,6 @@
   font-weight: 650;
 }
 
-.sl-markdown-content .hb-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: 1rem;
-}
-.sl-markdown-content .hb-cards > div {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 1.5rem;
-  border: 1px solid var(--sl-color-hairline);
-  border-radius: 0.75rem;
-  background: var(--sl-color-bg-nav);
-}
-.sl-markdown-content .hb-cards > div:hover {
-  border-color: var(--sl-color-accent);
-}
-.sl-markdown-content .hb-cards > div > :last-child {
-  margin-top: auto;
-  padding-top: 1rem;
-  font-weight: 600;
-}
-
 /* Keep numbers and their units on one line. */
 .sl-markdown-content td:is([align='right'], [style*='right']) {
   white-space: nowrap;
@@ -96,4 +76,165 @@
 }
 .sl-markdown-content li > p + :is(ul, ol) {
   margin-top: 0.25rem;
+}
+
+/* Template tokens in code blocks; see template-tokens.mjs. */
+:root {
+  --hb-token-bg: rgb(17 181 223 / 0.13);
+  --hb-delimiter: #ff8fc6;
+  --hb-keyword: #ff8fc6;
+  --hb-name: #74dcf5;
+  --hb-method: #c3b1ff;
+  --hb-string: #f2c57c;
+  --hb-text: #dbe5f0;
+}
+:root[data-theme='light'] {
+  --hb-token-bg: rgb(17 181 223 / 0.12);
+  --hb-delimiter: #ad1f66;
+  --hb-keyword: #ad1f66;
+  --hb-name: #07607a;
+  --hb-method: #5b3fb5;
+  --hb-string: #805000;
+  --hb-text: #1d2c40;
+}
+.expressive-code .hb-token,
+.expressive-code .hb-token span {
+  color: var(--hb-token-color) !important;
+}
+.expressive-code .hb-token {
+  background: var(--hb-token-bg);
+}
+.hb-delimiter { --hb-token-color: var(--hb-delimiter); }
+.hb-keyword { --hb-token-color: var(--hb-keyword); font-weight: 650; }
+.hb-name { --hb-token-color: var(--hb-name); }
+.hb-method { --hb-token-color: var(--hb-method); }
+.hb-string, .hb-number { --hb-token-color: var(--hb-string); }
+.hb-text { --hb-token-color: var(--hb-text); }
+
+/* Rhythm: a page title, clearly smaller section titles, and more room above a section than below it. */
+.sl-markdown-content h1 {
+  font-size: clamp(2rem, 1.6rem + 1.4vw, 2.6rem);
+}
+.sl-markdown-content h2:not(:first-child) {
+  margin-top: 3rem;
+}
+.sl-markdown-content h3:not(:first-child) {
+  margin-top: 2rem;
+}
+.sl-markdown-content h1 + p {
+  font-size: var(--sl-text-lg);
+  color: var(--sl-color-gray-2);
+}
+@media (min-width: 50rem) {
+  .sl-markdown-content :is(p, li, td:first-child) code {
+    white-space: nowrap;
+  }
+}
+
+/* The result of an example: attached to the code above it, and labeled. */
+.sl-markdown-content
+  .expressive-code
+  + .expressive-code:has(> figure:not(.has-title) > pre[data-language='text']) {
+  margin-top: -1px;
+}
+.sl-markdown-content
+  .expressive-code
+  + .expressive-code:has(> figure:not(.has-title) > pre[data-language='text'])::before {
+  content: 'Output';
+  display: block;
+  padding: 0.6rem 1rem 0;
+  border: 1px solid var(--ec-brdCol, var(--sl-color-gray-5));
+  border-bottom: 0;
+  background: var(--sl-color-bg);
+  font-size: var(--sl-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sl-color-gray-3);
+}
+.sl-markdown-content .expressive-code + .expressive-code > figure:not(.has-title) > pre[data-language='text'] {
+  border-top: 0;
+  background: var(--sl-color-bg);
+}
+.sl-markdown-content .expressive-code + .expressive-code > figure:not(.has-title) > pre[data-language='text'] > code {
+  padding-top: 0.35rem;
+}
+
+/* Links as cards, for pages that lead to other pages. The whole card is the link. */
+.sl-markdown-content .hb-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0.75rem;
+}
+.sl-markdown-content .hb-links > a {
+  display: block;
+  margin: 0;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.6rem;
+  color: var(--sl-color-gray-2);
+  font-size: var(--sl-text-sm);
+  line-height: 1.5;
+  text-decoration: none;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.sl-markdown-content .hb-links > a:hover {
+  border-color: var(--sl-color-accent);
+  background: var(--sl-color-bg-nav);
+}
+.sl-markdown-content .hb-links strong {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-family: var(--hb-font-display);
+  font-size: 1.08rem;
+  font-weight: 600;
+  color: var(--sl-color-text-accent);
+}
+
+@media (min-width: 45rem) {
+  .sl-markdown-content .hb-three {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Strengths on the home page */
+.sl-markdown-content .hb-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1.75rem 2rem;
+}
+.sl-markdown-content .hb-facts > div {
+  margin: 0;
+  padding-top: 0.9rem;
+  border-top: 2px solid var(--sl-color-accent);
+}
+.sl-markdown-content .hb-facts p {
+  margin: 0;
+  color: var(--sl-color-gray-2);
+}
+.sl-markdown-content .hb-facts p:first-child {
+  margin-bottom: 0.25rem;
+  font-family: var(--hb-font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--sl-color-white);
+}
+
+/* Previous and next */
+.pagination-links a {
+  padding: 0.85rem 1rem;
+  box-shadow: none;
+}
+.pagination-links .link-title {
+  font-size: var(--sl-text-lg);
+}
+
+/* Show code as it is typed: no ligatures that turn => into an arrow. */
+code,
+pre {
+  font-variant-ligatures: none;
+}
+
+[data-has-hero] .hero {
+  padding-bottom: 2rem;
 }

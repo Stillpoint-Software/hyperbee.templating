@@ -1,88 +1,64 @@
 ---
 layout: default
-title: Overview
-description: "A short reference to every token and statement in Hyperbee.Templating: variables, expressions, if, while, each, and inline values."
-parent: Syntax
+title: Syntax
+description: "Every Hyperbee.Templating token and statement on one page: variables, expressions, if, while, each, inline values and methods."
+parent: Reference
 nav_order: 1
 ---
 
-# Templating Syntax Overview
+# Syntax
 
-Templating provides a variety of token syntaxes for different use cases. The templating syntax supports
-value and expression token replacement, conditional flow, iterators, in-line declarations, and method invocation.
+| Write | To |
+|-------|----|
+| `{{name}}` | Write the value of a variable. |
+| `{{x => x.name.ToUpper()}}` | Write the result of an expression. |
+| `{{if name}} ... {{/if}}` | Write a block when a variable is [true](tokens.html#truthy-tokens). |
+| `{{if !name}} ... {{/if}}` | Write a block when it is false. |
+| `{{if x => x.count<int> > 1}} ... {{else}} ... {{/if}}` | Choose between two blocks with an expression. |
+| `{{each item:x => x.list.Split( ',' )}} {{item}} {{/each}}` | Write a block for each item. |
+| `{{while x => x.i<int> < 3}} ... {{/while}}` | Repeat a block while a condition is true. |
+| `{{name:"value"}}` | Set a variable. |
+| `{{name:{{x => x.other.ToUpper()}}}}` | Set a variable to the result of an expression. |
+| `{{x => x.Method( x.name )}}` | Call [your own method](methods.html). |
 
-## Variable and Expression Tokens
+The delimiters `{{` and `}}` can be [changed](tokens.html#token-delimiters). Spaces just inside them are ignored. Keywords are not case-sensitive.
 
-Tokens are substituted with their corresponding values directly within templates. Templating supports:
+## Variable token
 
-- **Variable Tokens**: These are simple variables that are replaced with their corresponding values. In a condition, they are tested as [truthy or falsy](tokens.html#truthy-tokens).
-- **Expression Tokens**: These are more expressive, and can include operations, method calls, and transformations.
+`{{ name }}` is replaced with the value of the variable. The value can contain tokens, which are resolved too. See [Variables](../concepts/variables.html).
 
-### Variable Token
+## Expression token
 
-Variable tokens are simple identifiers that are replaced with their corresponding values.
+`{{ x => expression }}` is a lambda in C# syntax. Its parameter holds the variables and methods, and can have any name. See [Expressions](../concepts/expressions.html).
 
-`{{ identifier }}`
-
-- **identifier**: A simple token variable.
-
-### Expression Token
-
-Expression tokens are C# lambdas that are compiled when the template is rendered. They can perform operations or transformations on data.
-They are passed a token context that provides invokable methods, and readonly token variables.
-
-`{{ x => x.identifier<int> + 1 }}`
-
-- **x**: The token context.
-- **identifier**: A token variable.
-- **`identifier<int>`**: A pseudo generic property that gets the value as `int`.
-
-### Token Nesting
-The value of a variable can contain other tokens. If `fullname` is `{{ first }} {{ last }}`, then `{{ fullname }}` is replaced
-with the values of `first` and `last`. A token can't be written directly inside a variable token.
-
-## Conditional Flow
-
-Conditional flow allows for dynamic content rendering based on evaluated conditions. Conditions can 
-be either a `Variable Token` or an `Expression Token`. The condition is evaluated to determine whether 
-the content inside a conditional block should be rendered.
-
-**Condition**: `(Variable Token | Expression Token)` is evaluated as truthy or falsy.
-
-### If Statement
-
-`{{ if condition }} ... {{ /if }}`
-
-Use `!` to reverse a variable condition: `{{ if !condition }}`.
-
-### If-Else Statement
+## If
 
 `{{ if condition }} ... {{ else }} ... {{ /if }}`
 
-### While Statement
+The condition is a variable or an expression. `{{else}}` is optional. Put `!` before a variable to reverse it. Inside an expression, `!` works as it does in C#.
 
-The `while` statement repeats a template block while a condition is true.
+For a choice between more than two blocks, put another `if` inside the `else`. Nothing inside a block that isn't written is evaluated.
+
+## Each
+
+`{{ each item:x => expression }} ... {{ /each }}`
+
+The expression returns a collection of strings. The block is written once for each one, and the variable, here `item`, holds it. An empty collection writes nothing.
+
+The collection is read once, before the first item, so a block can change the variables it came from. After the loop, the variable has no value.
+
+## While
 
 `{{ while condition }} ... {{ /while }}`
 
-### Each Statement
+The condition is checked before each repetition. The block has to change something that the condition reads, usually with an inline value.
 
-The `each` statement repeats a template block for each item that an expression returns.
+## Inline values
 
-`{{ each item:x => expression }} {{ item }} {{ /each }}`
+`{{ name:"value" }}` and `{{ name:{{ x => expression }} }}` set a variable and write nothing.
 
-- **item**: The name of the variable that holds the current item.
-- **expression**: An expression that returns a collection of strings.
+## Nesting
 
-## Inline Declarations
+`if`, `each` and `while` can be nested in each other to any depth, and each must be closed. A template that leaves one open throws a `TemplateException`.
 
-You can declare variable tokens inline within the template.
-
-### Syntax
-
-`{{ identifier: "value" }}`
-
-- **identifier**: The name of the token variable defined.
-- **value**: The value to assign.
-
-The value can also be an expression: `{{ identifier:{{ x => x.other.ToUpper() }} }}`
+Start and end a loop in the same text: a variable's value can contain an `if`, but not an `each` or a `while`.

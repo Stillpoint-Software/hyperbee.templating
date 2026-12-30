@@ -2,6 +2,7 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import { fileURLToPath } from 'node:url';
 import { sidebarFromFrontMatter } from './sidebar.mjs';
+import { templateTokens } from './template-tokens.mjs';
 
 const content = fileURLToPath(new URL('../site', import.meta.url));
 
@@ -13,13 +14,18 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Hyperbee Templating',
-      description: 'Render text templates in .NET with variables, C# expressions, conditions, and loops.',
+      description: 'Fast text templates for .NET, with rich expressions, conditions, loops and your own methods.',
       logo: { light: './src/assets/hyperbee-light.svg', dark: './src/assets/hyperbee-dark.svg' },
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/Stillpoint-Software/hyperbee.templating' },
       ],
       editLink: { baseUrl: 'https://github.com/Stillpoint-Software/hyperbee.templating/edit/main/docs/starlight/' },
       markdown: { processedDirs: ['../site'] },
+      expressiveCode: {
+        plugins: [templateTokens()],
+        // long lines wrap on a phone; commands get a plain box, without a drawn terminal window
+        defaultProps: { wrap: true, overridesByLang: { bash: { frame: 'none' } } },
+      },
       customCss: [
         '@fontsource-variable/outfit',
         '@fontsource-variable/jetbrains-mono',

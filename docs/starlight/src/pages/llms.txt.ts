@@ -8,6 +8,7 @@ import { readPages, sidebarFromFrontMatter } from '../../sidebar.mjs';
 const content = resolve('../site');
 const source = 'https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.templating/main/docs/site/';
 const repository = 'https://github.com/Stillpoint-Software/hyperbee.templating';
+const site = 'https://stillpoint-software.github.io/hyperbee.templating';
 const packageUrl = 'https://www.nuget.org/packages/Hyperbee.Templating';
 
 type Item = { slug?: string; items?: Item[] };
@@ -27,7 +28,7 @@ export const GET: APIRoute = () => {
     '## Docs',
     docs.join('\n'),
     '## Links',
-    `- [Source](${repository})\n- [NuGet](${packageUrl})`,
+    `- [All pages in one file](${site}/llms-full.txt)\n- [Source](${repository})\n- [NuGet](${packageUrl})`,
   ].join('\n\n');
 
   return new Response(`${text}\n`, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });

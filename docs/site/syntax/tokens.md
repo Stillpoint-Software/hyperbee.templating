@@ -1,96 +1,52 @@
 ---
 layout: default
 title: Tokens
-description: "Variable and expression tokens in Hyperbee.Templating, which values count as true or false, and how to change the token delimiters."
-parent: Syntax
+description: "Which variable values count as true or false in Hyperbee.Templating conditions, and how to change the delimiters around tokens."
+parent: Reference
 nav_order: 3
 ---
 
-# Templating Tokens
+# Tokens
 
-## Tokens
+This page covers which values count as true, and how to change the delimiters around a token. For the tokens themselves, see [Syntax](overview.html).
 
-Templating supports two kinds of tokens:
+## Truthy tokens
 
-- **Variable Tokens**: These are simple variables that are replaced with their corresponding values. In a condition, they are tested as [truthy or falsy](tokens.html#truthy-tokens).
-- **Expression Tokens**: These are more expressive, and can include operations, method calls, and transformations.
+A condition can be a variable on its own, as in `{{if vip}}`. These values count as false:
 
-### Variable Token
+| Value | Note |
+|-------|------|
+| No such variable | It doesn't have to be defined. |
+| Empty, or only spaces | |
+| `false`, `no`, `off`, `0` | Upper or lower case. |
 
-Variable tokens are simple identifiers that are replaced with their corresponding values.
+Everything else counts as true, including `true`, `yes`, `1` and any other text.
 
-`{{ identifier }}`
+## Token delimiters
 
-- **identifier**: A simple token variable.
-
-### Expression Token
-
-Expression tokens are C# lambdas that are compiled when the template is rendered. They can perform operations or transformations on data.
-They are passed a token context that provides invokable methods, and readonly token variables.
-
-`{{ x => x.identifier<int> + 1 }}`
-
-- **x**: The token context.
-- **identifier**: A token variable. Variables are strings, so `x.identifier + 1` joins text.
-- **`identifier<int>`**: Gets the value as `int`.
-
-```csharp
-const string template =
-    """
-    hello {{x => {
-        return x.choice switch
-        {
-            "1" => "me",
-            "2" => "you",
-            _ => "default"
-        };
-    } }}.
-    """;
-
-var result = Template.Render(template, new()
-{
-    Variables =
-    {
-        ["choice"] = "2"
-    }
-});
-
-Console.WriteLine(result); // Output: hello you.
-```
-
-## Truthy Tokens
-
-When a variable token is used as a condition, its value counts as `true` or `false` according to the following rules. 
-
-- **Falsy Values**: The following values are considered falsy:
-   - If the identifier does not exist
-   - `null`
-   - An empty string, or only white space
-   - The strings `"False"`, `"No"`, `"Off"`, and `"0"` (case-insensitive)
-
-- **Truthy Values**: Any value that is not falsy is considered truthy. This includes non-empty strings 
-  and any string that does not match the falsy values listed above.
-
-## Token Delimiters
-
-By default, tokens are enclosed in double curly braces (`{{` and `}}`). The delimiters can be customized
-by setting `TokenStyle` on `TemplateOptions`:
+A token is written between `{{` and `}}`. If your text already uses those, set another style:
 
 ```csharp
 var options = new TemplateOptions()
     .AddVariable( "name", "me" )
     .SetTokenStyle( TokenStyle.DollarBrace );
 
-var result = Template.Render( "hello ${name}.", options );
-
-Console.WriteLine( result ); // Output: hello me.
+Console.WriteLine( Template.Render( "hello ${name}.", options ) );
 ```
 
-The available token styles are:
+```text
+hello me.
+```
 
-| Token Style | Description    | Usage            |
-| ----------- | -------------- | ---------------- |
-| SingleBrace | `{` and `}`    | `{identifier}`
-| DoubleBrace | `{{` and `}}`  | `{{identifier}}`
-| PoundBrace  | `#{` and `}`   | `#{identifier}`
-| DollarBrace | `${` and `}`   | `${identifier}`
+| `TokenStyle` | A token looks like |
+|--------------|--------------------|
+| `DoubleBrace`, the default | `{{name}}` |
+| `SingleBrace` | `{name}` |
+| `PoundBrace` | `#{name}` |
+| `DollarBrace` | `${name}` |
+
+Choose a style whose opening delimiter doesn't appear in the text around your tokens. For example, use `#{ }` in a file that already contains `{{ }}`.
+
+Tokens inside variable values use the same style as the template.
+
+To write a delimiter as text inside a variable's value, put a backslash before it. The backslash is written too, so changing the style is usually better.

@@ -1,6 +1,6 @@
 # Hyperbee.Templating
 
-`Hyperbee.Templating` renders text templates in .NET. Templates can use variables, C# expressions, conditions, loops, and your own methods.
+`Hyperbee.Templating` is a fast text templating engine for .NET. Templates can use variables, rich expressions, conditions, loops, and your own methods. Use it to write emails, source code, scripts, SQL, reports and configuration files.
 
 ```
 dotnet add package Hyperbee.Templating
@@ -27,31 +27,26 @@ Console.WriteLine( result ); // Hello Ada. Welcome back! You have 3 messages.
 
 Targets `net11.0`, `net10.0`, and `netstandard2.1`. MIT licensed. [Read the documentation](https://stillpoint-software.github.io/hyperbee.templating/).
 
-## When to use it
+## What it does well
 
-**Use Hyperbee.Templating when:**
+- **[Fast, at any size](https://stillpoint-software.github.io/hyperbee.templating/concepts/performance.html).** A short message renders in about 3 microseconds. Files and streams are read and written a piece at a time.
+- **[Rich expressions](https://stillpoint-software.github.io/hyperbee.templating/concepts/expressions.html).** Calculate, choose, search lists and format values, with typed variables.
+- **[Your own methods](https://stillpoint-software.github.io/hyperbee.templating/guides/dependency-injection.html).** Templates can call your services, and you decide which ones.
+- **[Layered variables](https://stillpoint-software.github.io/hyperbee.templating/concepts/scopes.html).** Values can build on each other, and you can override them for one environment, customer or machine.
+- **[A say in every value](https://stillpoint-software.github.io/hyperbee.templating/syntax/token-handler.html).** Fetch secrets, stop on missing values, or mask output.
+- **[Delimiters that fit the file](https://stillpoint-software.github.io/hyperbee.templating/syntax/tokens.html#token-delimiters).** Choose `{{ }}`, `${ }`, `#{ }` or `{ }`.
 
-- You fill in text such as messages, SQL scripts, or configuration files, and simple replacement is not enough.
-- You want to write expressions in C# instead of learning a template language.
-- You need to read a template from a file or stream, and write the result to one.
+By default, an expression can do anything your application can, and values are written without encoding. [Security](https://stillpoint-software.github.io/hyperbee.templating/security/security.html) shows how to limit templates, handle text from other people, and escape output.
 
-**Use something else when:**
+## Guides
 
-- **People you don't trust can edit the templates.** Expressions run C# code. Use [Scriban](https://github.com/scriban/scriban) or [Fluid](https://github.com/sebastienros/fluid), which only expose what you allow.
-- **You generate HTML pages.** Use [Razor](https://learn.microsoft.com/aspnet/core/mvc/views/razor), which encodes values. This library does not.
-- **You share templates with other languages.** Use Mustache or Liquid, with [Handlebars.Net](https://github.com/Handlebars-Net/Handlebars.Net) or Fluid.
-- **You only insert a few values.** String interpolation is simpler.
-
-## Features
-
-* Variable substitution syntax engine
-* Value replacements
-* Expression replacements
-* Token nesting
-* Conditional tokens
-* Conditional flow
-* Iterators
-* User-defined methods
+- [Emails and messages](https://stillpoint-software.github.io/hyperbee.templating/guides/messages.html)
+- [Generate scripts and code](https://stillpoint-software.github.io/hyperbee.templating/guides/generate-files.html)
+- [SQL from embedded resources](https://stillpoint-software.github.io/hyperbee.templating/guides/sql.html)
+- [Configuration for each environment](https://stillpoint-software.github.io/hyperbee.templating/guides/environments.html), and [how it differs from appsettings.json](https://stillpoint-software.github.io/hyperbee.templating/concepts/configuration.html)
+- [Deploy to many machines](https://stillpoint-software.github.io/hyperbee.templating/guides/many-machines.html)
+- [Secrets](https://stillpoint-software.github.io/hyperbee.templating/guides/secrets.html) and [missing values](https://stillpoint-software.github.io/hyperbee.templating/guides/missing-values.html)
+- [Use your services](https://stillpoint-software.github.io/hyperbee.templating/guides/dependency-injection.html), with dependency injection
 
 ## Packages
 
@@ -114,6 +109,31 @@ var result = Template.Render(template, new()
 });
 
 Console.WriteLine(result); // Output: hello Hari Seldon.
+```
+
+### Layered Variables
+
+A value is resolved when it is used, so an override in a higher layer reaches the values below it. `LinkedDictionary` is in the `Hyperbee.Collections` package.
+
+```csharp
+using Hyperbee.Collections;
+
+var variables = new LinkedDictionary<string, string>();
+
+variables.Push("defaults", new Dictionary<string, string>
+{
+    ["host"] = "localhost",
+    ["connection"] = "Server={{host}};Database=orders"
+});
+
+variables.Push("production", new Dictionary<string, string>
+{
+    ["host"] = "db.prod.internal"
+});
+
+var result = Template.Render("{{connection}}", new TemplateOptions(variables));
+
+Console.WriteLine(result); // Output: Server=db.prod.internal;Database=orders
 ```
 
 ### Conditional Tokens

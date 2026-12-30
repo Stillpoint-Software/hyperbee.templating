@@ -1,39 +1,28 @@
 ---
 layout: default
-title: Syntax
-description: "How Hyperbee.Templating templates work: variables, expressions, conditions, loops, inline definitions, and methods."
+title: Reference
+description: "Reference for Hyperbee.Templating: syntax, options, tokens, methods, the token handler, errors, and examples of every feature."
 has_children: true
-nav_order: 1
+nav_order: 5
 ---
 
-# Templating Syntax
+# Reference
 
-Hyperbee Templating is a lightweight templating and variable substitution syntax engine. The library supports value replacements, 
-code expressions, token nesting, in-line definitions, conditional flow, and looping. It is designed to be lightweight.
-Expressions are written in C# and compiled with Roslyn.
+Look up the exact syntax, an option, or an error message.
 
-## Features
+## In a template
 
-* Variable substitution syntax engine
-* Value replacements
-* Expression replacements
-* Token nesting
-* Conditional tokens
-* Conditional flow
-* Iterators
-* User-defined methods
+<div class="hb-links">
+<a href="overview.html"><strong>Syntax</strong>Every token and statement on one page.</a>
+<a href="examples.html"><strong>Examples</strong>A template and its result for each feature.</a>
+<a href="tokens.html"><strong>Tokens</strong>What counts as true, and the four delimiter styles.</a>
+<a href="methods.html"><strong>Methods</strong>Call .NET methods, and register your own.</a>
+</div>
 
-## In this section
+## In your code
 
-* [Overview](overview.html): Every token type and statement, in short form.
-* [Configuration](configuration.html): `TemplateOptions`, token styles, missing tokens, and the XS expression provider.
-* [Tokens](tokens.html): Variable and expression tokens, truthy values, and delimiters.
-* [Methods](methods.html): Calling framework methods and your own methods.
-* [Examples](examples.html): A working example of each feature.
-
-## Untrusted templates
-
-Expression tokens run C# code with the permissions of your application. Only render templates that you trust. Variable values can
-contain tokens too, so don't pass untrusted text as a value either.
-
-Values are written as they are, without HTML encoding.
+<div class="hb-links hb-three">
+<a href="configuration.html"><strong>Options</strong>Everything you can set, and XS expressions.</a>
+<a href="token-handler.html"><strong>Token handler</strong>See and change each value.</a>
+<a href="errors.html"><strong>Errors</strong>What each message means.</a>
+</div>
