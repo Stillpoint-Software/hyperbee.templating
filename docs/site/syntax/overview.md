@@ -72,7 +72,7 @@ The `each` statement repeats a template block for each item that an expression r
 `{{ each item:x => expression }} {{ item }} {{ /each }}`
 
 - **item**: The name of the variable that holds the current item.
-- **expression**: An expression that returns a collection of strings. It must return at least one item.
+- **expression**: An expression that returns a collection of strings.
 
 ## Inline Declarations
 
