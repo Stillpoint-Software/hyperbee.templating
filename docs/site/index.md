@@ -179,7 +179,7 @@ If your own app needs a different value in production, `appsettings.Production.j
 
 ## Know what a template can do
 
-An expression can do what your application can, so use templates that you trust. You can also turn expressions off, choose the methods a template can call, and check every value before it is written. [Read about security](security/security.html)
+An expression can do what your application can, so use templates that you trust, or set limits. Choose which types and methods a template can use, turn expressions off, and check every value before it is written. [Read about security](security/security.html)
 
 ## Install
 

@@ -11,7 +11,7 @@ nav_order: 7
 A problem shows up in one of two ways:
 
 - **In the output**, when a token that writes a value has none. The token is replaced with `{{Error (id):reason}}`, and the render goes on. You can [change this](../guides/missing-values.html).
-- **As a `TemplateException`**, when the template can't be followed: a condition, loop or inline value that fails, or a mistake in the syntax. `TokenId` has the number of the token where it is known, and `InnerException` has the original error if your own code threw it.
+- **As a `TemplateException`**, when the template can't be followed: a condition, loop or inline value that fails, a mistake in the syntax, or an expression that [isn't allowed](../security/limits.html#when-an-expression-is-refused). `TokenId` has the number of the token where it is known, and `InnerException` has the original error if your own code threw it.
 
 ```csharp
 var options = new TemplateOptions().AddVariable( "name", "Ada" );
@@ -41,6 +41,7 @@ Missing end if, end while, or end each. (token 1)
 | `The given key 'name' was not present in the dictionary.` | An expression reads a variable that doesn't exist. Use `x.TryGetValue`. |
 | `Method 'Name' not found.` | The method isn't registered, or the value has no such method. |
 | `Compilation failed: ...` | The expression has a syntax or type error. The rest is the compiler's message. |
+| `The expression uses ..., but ... is not an allowed type.` | `RestrictExpressions` is set and doesn't include that type. [Allow it](../security/limits.html#choose-which-types-are-allowed), or register a method. |
 | `Missing right token delimiter.` | A token isn't closed. Look for an unclosed quote inside it. |
 | `Missing end if, end while, or end each.` | A block isn't closed. |
 | ``Invalid `/if` without matching `if`.`` | A block ends that didn't start, or blocks overlap. The same goes for the other statements. |

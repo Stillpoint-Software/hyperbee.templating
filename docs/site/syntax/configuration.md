@@ -47,6 +47,7 @@ To use your own dictionary, such as one with [scopes](../concepts/scopes.html), 
 | `SetValidator` | Which [names](../concepts/variables.html#names) are valid. | Letters, digits and `_` |
 | `SetMaxTokenDepth` | How deep values can be nested in each other. | 20 |
 | `SetTokenExpressionProvider` | The engine that compiles expressions. | C# syntax |
+| `RestrictExpressions` | Which [types an expression can use](../security/limits.html#choose-which-types-are-allowed): a list of types, or a function that decides. | Any type |
 
 ## XS expressions
 
@@ -71,3 +72,12 @@ hello ME.
 ```
 
 Create the provider once and share it, because it keeps the expressions it has compiled. To write your own provider, for example to [turn expressions off](../security/limits.html#turn-expressions-off), implement `ITokenExpressionProvider`.
+
+### Restricted types in XS
+
+`RestrictExpressions` works with XS too, with two differences:
+
+- XS finds your own types only if you add their assembly through the type resolver.
+- Directive extensions, such as `package`, are refused, because they run before an expression can be checked.
+
+A provider that you wrote yourself throws `NotSupportedException` when types are restricted, until it implements the `GetTokenExpression` overload that takes an `ExpressionAllowlist`.
