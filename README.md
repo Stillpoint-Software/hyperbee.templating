@@ -29,7 +29,7 @@ Targets `net11.0`, `net10.0`, and `netstandard2.1`. MIT licensed. [Read the docu
 
 ## What it does well
 
-- **[Fast, at any size](https://stillpoint-software.github.io/hyperbee.templating/concepts/performance.html).** A short message renders in about 3 microseconds. Files and streams are read and written a piece at a time.
+- **[Fast, at any size](https://stillpoint-software.github.io/hyperbee.templating/concepts/performance.html).** A short message renders in under 1 microsecond. Files and streams are read and written a piece at a time.
 - **[Rich expressions](https://stillpoint-software.github.io/hyperbee.templating/concepts/expressions.html).** Calculate, choose, search lists and format values, with typed variables.
 - **[Your own methods](https://stillpoint-software.github.io/hyperbee.templating/guides/dependency-injection.html).** Templates can call your services, and you decide which ones.
 - **[Layered variables](https://stillpoint-software.github.io/hyperbee.templating/concepts/scopes.html).** Values can build on each other, and you can override them for one environment, customer or machine.

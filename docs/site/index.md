@@ -48,14 +48,14 @@ Those few lines use a variable, an expression, a loop, a condition, and a method
 
 Fast
 
-A short message renders in about 3 microseconds. Expressions are compiled once and then reused.
+A short message renders in under 1 microsecond. Expressions are compiled once and then reused.
 
 </div>
 <div>
 
 Any size
 
-Files are read and written a piece at a time. A 100 MB template needed 15 MB of extra memory.
+Files are read and written a piece at a time. A 100 MB template needed 11 MB of extra memory.
 
 </div>
 <div>
