@@ -14,7 +14,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Hyperbee Templating',
-      description: 'Fast text templates for .NET, with rich expressions, conditions, loops and your own methods.',
+      description: 'Smart Text Templates for .NET. Fast, with rich expressions, conditions, loops and your own methods.',
       logo: { light: './src/assets/hyperbee-light.svg', dark: './src/assets/hyperbee-dark.svg' },
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/Stillpoint-Software/hyperbee.templating' },
