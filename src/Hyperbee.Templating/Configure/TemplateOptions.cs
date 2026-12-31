@@ -26,6 +26,7 @@ public class TemplateOptions
     public int MaxTokenDepth { get; set; } = 20;
 
     public ITokenExpressionProvider TokenExpressionProvider { get; set; } = new RoslynTokenExpressionProvider();
+    public ExpressionAllowlist ExpressionAllowlist { get; set; }
     public Action<TemplateParser, TemplateEventArgs> TokenHandler { get; set; } = null;
 
     public TemplateOptions()
@@ -92,6 +93,30 @@ public class TemplateOptions
     }
 
     public MethodBuilder AddMethod( string name ) => new( name, this );
+
+    /// <summary>Limits template expressions to the built-in types and the given ones.</summary>
+    /// <remarks>
+    /// Only the C# keyword types, the template's variables, and the registered methods are built in.
+    /// An expression that uses anything else, or that does not compile, stops the render with a
+    /// <see cref="TemplateException"/>, also when missing tokens are ignored.
+    /// </remarks>
+    /// <param name="allowedTypes">The other types that expressions may use, such as <c>typeof( Math )</c>.</param>
+    /// <returns>These options.</returns>
+    public TemplateOptions RestrictExpressions( params Type[] allowedTypes )
+    {
+        ExpressionAllowlist = ExpressionAllowlist.Create( allowedTypes );
+        return this;
+    }
+
+    /// <summary>Limits template expressions to the built-in types and those that a callback allows.</summary>
+    /// <remarks>Use the same callback for every render. See <see cref="Compiler.ExpressionAllowlist.Create(Func{Type, bool})"/>.</remarks>
+    /// <param name="isAllowed">Returns whether expressions may use a type. It is asked once for each type.</param>
+    /// <returns>These options.</returns>
+    public TemplateOptions RestrictExpressions( Func<Type, bool> isAllowed )
+    {
+        ExpressionAllowlist = ExpressionAllowlist.Create( isAllowed );
+        return this;
+    }
 
     public TemplateOptions SetIgnoreMissingTokens( bool ignoreMissingTokens )
     {

@@ -15,4 +15,13 @@ public interface ITokenExpressionProvider
     /// <param name="members">The member dictionary providing variable and method context.</param>
     /// <returns>A compiled delegate that can be invoked to evaluate the expression.</returns>
     public TokenExpression GetTokenExpression( string codeExpression, MemberDictionary members );
+
+    /// <summary>Compiles a code expression string that may only use the types on an allowlist.</summary>
+    /// <param name="codeExpression">The expression string to compile (e.g., a lambda expression).</param>
+    /// <param name="members">The member dictionary providing variable and method context.</param>
+    /// <param name="allowlist">The types that the expression may use.</param>
+    /// <returns>A compiled delegate that can be invoked to evaluate the expression.</returns>
+    /// <exception cref="NotSupportedException">The provider does not support an allowlist.</exception>
+    public TokenExpression GetTokenExpression( string codeExpression, MemberDictionary members, ExpressionAllowlist allowlist ) =>
+        throw new NotSupportedException( $"{GetType().Name} does not support an expression allowlist." );
 }

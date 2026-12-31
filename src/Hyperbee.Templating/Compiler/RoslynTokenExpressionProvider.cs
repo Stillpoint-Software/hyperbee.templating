@@ -34,9 +34,15 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
         MetadataReference.CreateFromFile( typeof( IList ).Assembly.Location.Replace( "System.Private.CoreLib", "System.Collections" ) )
     ];
 
+    private static readonly ConcurrentDictionary<string, MetadataReference> AllowlistReferences = new();
+
     private sealed class RuntimeContext( ImmutableArray<MetadataReference> metadataReferences )
     {
         public ConcurrentDictionary<string, TokenExpression> TokenExpressions { get; } = new();
+
+        // An allowlist keeps its own expressions, and takes them along when it goes away
+        public ConditionalWeakTable<ExpressionAllowlist, RuntimeContext> AllowlistContexts { get; } = new();
+
 #if NETSTANDARD
         // Unused on netstandard2.1, which has no AssemblyLoadContext; see Compile.
         public ImmutableArray<MetadataReference> MetadataReferences { get; } = metadataReferences;
@@ -51,14 +57,24 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
     private static readonly CSharpCompilationOptions CompilationOptions =
         new( OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Release );
 
-    [MethodImpl( MethodImplOptions.AggressiveInlining )]
-    public TokenExpression GetTokenExpression( string codeExpression, MemberDictionary members )
+    // An allowlist needs calls to bind to the ordinary overloads. From C# 13, a call such as
+    // string.Join( ",", a, b ) takes a span, and the compiler builds it with unsafe helpers.
+    private static readonly CSharpParseOptions AllowlistParseOptions = new( LanguageVersion.CSharp12 );
+
+    public TokenExpression GetTokenExpression( string codeExpression, MemberDictionary members ) =>
+        GetTokenExpression( codeExpression, members, allowlist: null );
+
+    public TokenExpression GetTokenExpression( string codeExpression, MemberDictionary members, ExpressionAllowlist allowlist )
     {
         var context = __runtimeContext;
+
+        if ( allowlist != null )
+            context = context.AllowlistContexts.GetValue( allowlist, static _ => new RuntimeContext( MetadataReferences ) );
+
         return context.TokenExpressions.GetOrAdd(
             codeExpression,
-            static ( code, args ) => Compile( code, args.members, args.context ),
-            (members, context) );
+            static ( code, args ) => Compile( code, args.allowlist, args.members, args.context ),
+            (allowlist, members, context) );
     }
 
     public static void Reset()
@@ -66,9 +82,11 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
         Interlocked.Exchange( ref __runtimeContext, new RuntimeContext( MetadataReferences ) );
     }
 
-    private static TokenExpression Compile( string codeExpression, MemberDictionary members, RuntimeContext context )
+    private static TokenExpression Compile( string codeExpression, ExpressionAllowlist allowlist, MemberDictionary members, RuntimeContext context )
     {
         // Create a shim to compile the expression
+
+        var allowlistUsings = string.Concat( (allowlist?.Namespaces ?? []).Select( name => $"using {name};" ) );
 
         var codeShim =
             $$"""
@@ -83,6 +101,7 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
                using System.ComponentModel;
                using Hyperbee.Templating.Text;
                using Hyperbee.Templating.Compiler;
+               {{allowlistUsings}}
                
                // Explicitly define the delegate type to prevent CS8917 errors
                public delegate object TokenExpression(IReadOnlyMemberDictionary members);
@@ -98,13 +117,18 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
                """;
 
         // Parse the code expression
-        var syntaxTree = CSharpSyntaxTree.ParseText( codeShim );
+        var parseOptions = allowlist == null ? CSharpParseOptions.Default : AllowlistParseOptions;
+        var syntaxTree = CSharpSyntaxTree.ParseText( codeShim, parseOptions );
         var root = syntaxTree.GetRoot();
 
         // Locate the TokenExpression lambda and get the parameter name
         var lambdaExpression = root.DescendantNodes()
             .OfType<LambdaExpressionSyntax>()
             .FirstOrDefault() ?? throw new InvalidOperationException( "Could not locate the token lambda expression in code." );
+
+        // Text after the lambda could close the shim and declare types of its own
+        if ( allowlist != null && lambdaExpression.ToString() != codeExpression.Trim() )
+            throw new ExpressionNotAllowedException( "The expression has to be a single lambda expression." );
 
         var parameterName = lambdaExpression switch
         {
@@ -124,8 +148,8 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
 
         var compilation = CSharpCompilation.Create(
             assemblyName: $"TokenExpressionInvoker_{counter}",
-            syntaxTrees: [rewrittenSyntaxTree.SyntaxTree],
-            references: MetadataReferences,
+            syntaxTrees: [CSharpSyntaxTree.Create( (CSharpSyntaxNode) rewrittenSyntaxTree, parseOptions )],
+            references: allowlist == null ? MetadataReferences : [.. MetadataReferences, .. GetReferences( allowlist )],
             options: CompilationOptions );
 
         using var peStream = new MemoryStream( 4096 ); // size based on average expression size
@@ -138,6 +162,12 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
                 diagnostic.Severity == DiagnosticSeverity.Error ).ToArray();
 
             throw new TokenExpressionProviderException( "Compilation failed: " + failures[0]?.GetMessage(), failures );
+        }
+
+        if ( allowlist != null )
+        {
+            peStream.Seek( 0, SeekOrigin.Begin );
+            AssemblyVerifier.Verify( peStream, allowlist );
         }
 
 #if NETSTANDARD
@@ -160,6 +190,31 @@ internal sealed class RoslynTokenExpressionProvider : ITokenExpressionProvider
             .CreateDelegate( typeof( TokenExpression ) );
 
         return methodDelegate;
+    }
+
+    // Includes the assemblies that an allowlist's own assemblies reference, because the compiler needs
+    // the types that their members mention. A reference lets an expression name a type, not use it.
+
+    private static IEnumerable<MetadataReference> GetReferences( ExpressionAllowlist allowlist )
+    {
+        return allowlist.Assemblies
+            .SelectMany( assembly => assembly.GetReferencedAssemblies().Select( TryLoad ).Append( assembly ) )
+            .Select( assembly => assembly?.Location )
+            .Where( location => !string.IsNullOrEmpty( location ) )
+            .Distinct()
+            .Select( location => AllowlistReferences.GetOrAdd( location, path => MetadataReference.CreateFromFile( path ) ) );
+
+        static Assembly TryLoad( AssemblyName name )
+        {
+            try
+            {
+                return Assembly.Load( name );
+            }
+            catch ( IOException )
+            {
+                return null; // An app can run without an assembly that it never uses
+            }
+        }
     }
 }
 
