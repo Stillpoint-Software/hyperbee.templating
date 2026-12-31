@@ -22,7 +22,7 @@ Console.WriteLine( Template.Render( template, new TemplateOptions() ) );
 k-123
 ```
 
-For templates that your team writes and reviews, that is fine. They are part of your source code. For templates that other people can edit, set limits first.
+For templates that your team writes and reviews, that is fine. They are part of your source code. For templates that other people can edit, set limits first. The most useful one is a single call: [`RestrictExpressions`](limits.html#choose-which-types-are-allowed) lets expressions use only the types that you choose.
 
 ## Choose a setup
 
@@ -31,8 +31,8 @@ Ask who can change the template:
 | Who writes it | Set it up like this |
 |---------------|---------------------|
 | **Your team**, in your repository | Use everything. Review templates like code. |
-| **People you know**, such as operators who edit config files | Offer the [methods and variables](limits.html#choose-which-methods-are-visible) they need, and review their changes. If nobody reviews them, [turn expressions off](limits.html#turn-expressions-off). |
-| **Anyone else**, such as customers | [Turn expressions off](limits.html#turn-expressions-off), pass only variables they may see, and render in a [separate process with a time limit](limits.html#limit-time-and-memory). |
+| **People you know**, such as operators who edit config files | [Allow only the types](limits.html#choose-which-types-are-allowed) they need, and offer [methods](limits.html#choose-which-methods-are-visible) for the rest. |
+| **Anyone else**, such as customers | [Turn expressions off](limits.html#turn-expressions-off), or [allow no extra types](limits.html#choose-which-types-are-allowed). Pass only variables they may see. Render in a [separate process with a time limit](limits.html#limit-time-and-memory). |
 
 Then ask who can change the values. A value is rendered like the template around it, so [text from other people](text.html) needs care even when you wrote the template yourself.
 
@@ -48,6 +48,6 @@ Then ask who can change the values. A value is rendered like the template around
 
 ## What is not a boundary
 
-Three features look like protection, but are not. **Registering methods** decides which names work on `x`, as in `x.Price( ... )`, and an expression can still use .NET itself. **XS expressions** run in a different engine, and can reach files and environment variables too. **The token handler** sees values as they are written, but not what an expression reads along the way.
+Three features look like protection, but none of them is a boundary by itself. **Registering methods** decides which names work on `x`, as in `x.Price( ... )`, and an expression can still use .NET itself. **XS expressions** run in a different engine, and can reach files and environment variables too. **The token handler** sees values as they are written, but not what an expression reads along the way.
 
 [Limit what a template can do](limits.html) shows what does set a boundary, and how far it goes.

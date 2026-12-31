@@ -126,4 +126,4 @@ A method is also the way to use types that expressions don't know, such as `Syst
 - **An expression is compiled once and then reused.** The first one also loads the compiler. [Performance](performance.html#expressions) explains how to warm up.
 - **An expression sees a value before its tokens are filled in.** If `url` is `https://{{host}}`, then `x.url` is that text.
 - **`x.price<double>` uses the current culture.** Set `CultureInfo.CurrentCulture` if values with a decimal point may be read on a computer that uses commas.
-- **Expressions run with your application's permissions.** [Security](../security/security.html) explains how to limit them.
+- **Expressions run with your application's permissions.** You can [choose which types they can use](../security/limits.html#choose-which-types-are-allowed).
